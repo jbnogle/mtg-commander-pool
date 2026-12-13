@@ -4,6 +4,7 @@ import { Ctx } from '../App'
 import { DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, holders, key, poolCount, status } from '../model'
 import { Info, exactMatch, printKey, searchCards } from '../scryfall'
 import { CardSheet } from './CardSheet'
+import { Preview } from './Preview'
 
 const FILTERS = ['All', 'In deck', 'Spare', 'Elsewhere', 'Need'] as const
 type Filter = (typeof FILTERS)[number]
@@ -91,10 +92,31 @@ function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const [category, setCategory] = useState('')
   const [results, setResults] = useState<Info[] | null>(null)
   const [error, setError] = useState('')
+  const [peek, setPeek] = useState<Info | null>(null)
   const [added, setAdded] = useState<{ note: string; undo?: Deck } | null>(null)
   const commander = findCard(deck, deck.commander)
   const colors = commander ? ctx.cache[printKey(commander.name, commander.set, commander.cn)]?.colors ?? null : null
   const categories = [...new Set(deck.cards.map(c => c.category))].filter(c => c !== 'Commander').sort()
+
+  // Show matches as you type, after a short pause. Only Search or Enter adds an exact match.
+  const typed = text.trim()
+  const identity = colors?.join('')
+  useEffect(() => {
+    if (typed.length < 2) {
+      setResults(null)
+      return
+    }
+    let stale = false
+    const timer = setTimeout(() => {
+      searchCards(typed, colors)
+        .then(found => { if (!stale) { setResults(found); setError('') } })
+        .catch(() => { if (!stale) setError("Couldn't reach Scryfall. Check your connection.") })
+    }, 400)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  }, [typed, identity]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const search = async () => {
     setError('')
@@ -128,7 +150,7 @@ function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       <h2>Add a new card</h2>
       <form className="row" onSubmit={e => { e.preventDefault(); if (text.trim()) void search() }}>
         <input aria-label="Add a card to the pool" placeholder="Card name to add to the pool" value={text}
-          onChange={e => { setText(e.target.value); if (!e.target.value) setResults(null) }} />
+          onChange={e => { setText(e.target.value); setAdded(null) }} />
         <button className="primary">Search</button>
       </form>
       {error && <p className="warn">{error}</p>}
@@ -155,16 +177,22 @@ function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
           {!results.length && <p className="muted">No legal cards match{colors ? " your commander's colors" : ''}.</p>}
           {results.map(r => {
             const inPool = findCard(deck, r.name)?.qty ?? 0
-            const added = inPool >= copyLimit(r.name)
+            const full = inPool >= copyLimit(r.name)
             return (
-              <button className="line" style={colorStyle(r.colors)} key={r.set + r.cn} disabled={added} onClick={() => add(r)}>
-                <span>{r.name}</span><small>{money(r.price)}</small><em>{added ? 'In pool' : inPool ? 'Add another' : 'Add'}</em>
-              </button>
+              <div className="line" style={colorStyle(r.colors)} key={r.set + r.cn}>
+                <button type="button" className="peek" onClick={() => setPeek(r)}>
+                  <span>{r.name}</span><small>{money(r.price)}</small>
+                </button>
+                <button aria-label={`Add ${r.name}`} disabled={full} onClick={() => add(r)}>
+                  {full ? 'In pool' : inPool ? 'Add another' : 'Add'}
+                </button>
+              </div>
             )
           })}
           <button onClick={() => { setResults(null); setText('') }}>Done</button>
         </div>
       )}
+      {peek && <Preview name={peek.name} info={peek} close={() => setPeek(null)} />}
     </div>
   )
 }
