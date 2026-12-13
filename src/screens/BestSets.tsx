@@ -4,10 +4,16 @@ import { Print, Prints, bestSets, fetchPrints, loadPrints } from '../printings'
 import { key } from '../model'
 import { money } from './DeckView'
 import { Preview } from './Preview'
+import { DeckToken } from '../tokens'
+import { TokenRow, setList } from './TokenRow'
 
-interface Props { items: { name: string; qty: number; colors?: string[] }[]; onGot: (name: string) => void }
+interface Props {
+  items: { name: string; qty: number; colors?: string[] }[]
+  onGot: (name: string) => void
+  tokens?: { needed: DeckToken[]; prints: Record<string, { list: Print[] }>; gotToken: (key: string) => void }
+}
 
-export function BestSets({ items, onGot }: Props) {
+export function BestSets({ items, onGot, tokens }: Props) {
   const [prints, setPrints] = useState<Prints>(loadPrints)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -40,6 +46,13 @@ export function BestSets({ items, onGot }: Props) {
     .map(g => ({ ...g, cards: g.cards.filter(c => needed.has(c.name)) }))
     .filter(g => g.cards.length > 0)
   const missing = route.missing.filter(n => needed.has(n))
+  // Tokens don't affect which sets are picked. They're listed wherever a picked set has one.
+  const tokensIn = (set: string) => (tokens?.needed ?? []).flatMap(t => {
+    const print = tokens!.prints[t.key]?.list.filter(p => p.set === set)
+      .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity))[0]
+    return print ? [{ token: t, print }] : []
+  })
+  const elsewhere = (tokens?.needed ?? []).filter(t => !groups.some(g => tokensIn(g.set).some(x => x.token.key === t.key)))
   const qty = (name: string) => items.find(i => i.name === name)?.qty ?? 1
 
   return (
@@ -54,7 +67,7 @@ export function BestSets({ items, onGot }: Props) {
         const multi = g.cards.length - unique
         return (
         <section key={g.set}>
-          <h4>{g.setName} ({g.set.toUpperCase()}) · {g.cards.length} {g.cards.length === 1 ? 'card' : 'cards'}</h4>
+          <h4>{g.setName} ({g.set.toUpperCase()}) · {g.cards.length} {g.cards.length === 1 ? 'card' : 'cards'}{tokensIn(g.set).length > 0 && ` + ${tokensIn(g.set).length} ${tokensIn(g.set).length === 1 ? 'token' : 'tokens'}`}</h4>
           <p className="muted tally">{unique} unique · {multi} multi-set</p>
           {g.cards.map(c => (
             <div className="line" style={colorStyle(items.find(i => i.name === c.name)?.colors)} key={key(c.name)}>
@@ -72,9 +85,16 @@ export function BestSets({ items, onGot }: Props) {
               <button onClick={() => onGot(c.name)}>Got it</button>
             </div>
           ))}
+          {tokensIn(g.set).map(({ token, print }) => (
+            <TokenRow key={token.key} token={token} print={print} note={`#${print.cn} · For ${token.sources.join(', ')}`} onGot={tokens!.gotToken} />
+          ))}
         </section>
         )
       })}
+      {elsewhere.length > 0 && <h4>Tokens not in these sets</h4>}
+      {elsewhere.map(t => (
+        <TokenRow key={t.key} token={t} note={setList(tokens!.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} onGot={tokens!.gotToken} />
+      ))}
       {missing.length > 0 && !error && <p className="muted">No printings found for: {missing.join(', ')}.</p>}
       {open && (
         <Preview name={open.name} close={() => setOpen(null)}

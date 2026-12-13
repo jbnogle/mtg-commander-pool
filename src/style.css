@@ -57,6 +57,7 @@ em.need { color: var(--bad); }
 .mark { min-width: 72px; font-weight: 600; }
 .mark.have { color: var(--accent); }
 .mark.need { color: var(--bad); }
+.line b { font-size: .7rem; font-weight: 600; text-transform: uppercase; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: .7; }
 .results { border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
 .backdrop { position: fixed; inset: 0; background: #0009; display: flex; align-items: flex-end; justify-content: center; z-index: 2; }
 .sheet { position: relative; background: var(--bg); width: 100%; max-width: 640px; max-height: 92dvh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); }

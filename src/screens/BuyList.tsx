@@ -6,6 +6,8 @@ import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
 import { BestSets } from './BestSets'
+import { TokenRow, setList } from './TokenRow'
+import { useNeededTokens } from './tokenHooks'
 import { bySet, collectorNumber, setLabel } from './sets'
 
 export function BuyList({ ctx }: { ctx: Ctx }) {
@@ -16,6 +18,9 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
   const [open, setOpen] = useState('')
   const [deckId, setDeckId] = useState('')
   const only = state.decks.find(d => d.id === deckId)
+  const [showTokens, setShowTokens] = useState(true)
+  const tokens = useNeededTokens(ctx, only ? [only] : state.decks)
+  const neededTokens = showTokens ? tokens.needed : []
   const everything = buyList(state, perDeck)
   const lines = (only ? forDeck(everything, only) : everything).map(l => ({ ...l, price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
   lines.sort((a, b) => (sort === 'price' ? (b.price ?? -1) - (a.price ?? -1) : 0) || a.name.localeCompare(b.name))
@@ -63,6 +68,11 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         <input type="checkbox" checked={perDeck} onChange={e => setPerDeck(e.target.checked)} />
         <span>Buy a separate copy for every deck</span>
       </label>
+      <label className="check">
+        <input type="checkbox" checked={showTokens} onChange={e => setShowTokens(e.target.checked)} />
+        <span>Include tokens ({tokens.needed.length} needed)</span>
+      </label>
+      {tokens.error && <p className="warn">Couldn't look up some tokens.</p>}
       <div className="chips">
         <button className={sort === 'price' ? 'on' : ''} onClick={() => setSort('price')}>By price</button>
         <button className={sort === 'name' ? 'on' : ''} onClick={() => setSort('name')}>By name</button>
@@ -70,7 +80,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         <button className={sort === 'best' ? 'on' : ''} onClick={() => setSort('best')}>Best sets</button>
         {lines.length > 0 && <button onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>}
       </div>
-      {sort === 'best' && lines.length > 0 && <BestSets key={`${deckId}|${perDeck}`} items={lines.map(l => ({ ...l, colors: info(l)?.colors }))} onGot={got} />}
+      {sort === 'best' && (lines.length > 0 || neededTokens.length > 0) && <BestSets key={`${deckId}|${perDeck}`} items={lines.map(l => ({ ...l, colors: info(l)?.colors }))} onGot={got} tokens={{ ...tokens, needed: neededTokens }} />}
       {sort !== 'best' && lines.map((l, i) => (
         <Fragment key={key(l.name)}>
           {sort === 'set' && (i === 0 || setOf(l) !== setOf(lines[i - 1])) && <h3>{setOf(l)}</h3>}
@@ -83,7 +93,11 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         </div>
         </Fragment>
       ))}
-      {!lines.length && <p className="muted">Nothing to buy.</p>}
+      {sort !== 'best' && neededTokens.length > 0 && <h3>Tokens</h3>}
+      {sort !== 'best' && neededTokens.map(t => (
+        <TokenRow key={t.key} token={t} note={setList(tokens.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} onGot={tokens.gotToken} />
+      ))}
+      {!lines.length && !neededTokens.length && <p className="muted">Nothing to buy.</p>}
       {shown && <Preview name={shown.name} info={cache[printKey(shown.name, shown.set, shown.cn)]} close={() => setOpen('')} />}
     </main>
   )

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Deck } from './model'
 import { Info, toInfo } from './scryfall'
-import { collectTokens } from './tokens'
+import { collectTokens, looseKey, parentSet } from './tokens'
 
 const info = (name: string, extra: Partial<Info> = {}): Info =>
   ({ name, typeLine: 'Token Creature — Spider', text: 'Reach', stats: '1/2', colors: ['G'], set: 's', cn: '1', image: '', price: null, url: '', at: 0, ...extra })
@@ -25,5 +25,18 @@ describe('tokens', () => {
       { id: 'emb', component: 'combo_piece', type_line: 'Emblem — X' },
       { id: 'other', component: 'combo_piece', type_line: 'Sorcery' }] })
     expect(got.tokens).toEqual(['tok', 'emb'])
+  })
+})
+
+describe('token printings', () => {
+  it('matches across wording changes but not different sizes', () => {
+    const old = info('Food', { text: '{2}, {T}, Sacrifice Food: You gain 3 life.' })
+    const now = info('Food', { text: '{2}, {T}, Sacrifice this token: You gain 3 life.' })
+    expect(looseKey(old)).toBe(looseKey(now))
+    expect(looseKey(info('Spider'))).not.toBe(looseKey(info('Spider', { stats: '2/4' })))
+  })
+  it('files a token set under its parent set', () => {
+    expect(parentSet('tltr', 'Tales of Middle-earth Tokens')).toEqual({ set: 'ltr', setName: 'Tales of Middle-earth' })
+    expect(parentSet('ltr', 'Tales of Middle-earth').set).toBe('ltr')
   })
 })

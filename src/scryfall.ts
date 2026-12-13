@@ -193,6 +193,37 @@ export async function fetchById(ids: string[]) {
   return found
 }
 
+/** Every paper printing of tokens and emblems with these names, one entry per face. */
+export async function searchTokenPrintings(names: string[]) {
+  const any = names.map(n => `!"${n.replace(/"/g, '')}"`).join(' or ')
+  let path = `/cards/search?unique=prints&include_extras=true&q=${encodeURIComponent(`(${any}) game:paper`)}`
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const out: { face: Info; released: string; setType: string }[] = []
+  while (path) {
+    const json = await request(path)
+    for (const card of json.data ?? []) {
+      const whole = toInfo(card)
+      for (const f of card.card_faces ?? [card]) {
+        // Faces of double-sided tokens carry their own name, type and text.
+        const face: Info = {
+          ...whole,
+          name: f.name ?? whole.name,
+          typeLine: f.type_line ?? whole.typeLine,
+          text: f.oracle_text ?? whole.text,
+          stats: f.power != null ? `${f.power}/${f.toughness}` : '',
+          colors: f.colors ?? whole.colors,
+          image: f.image_uris?.normal ?? whole.image,
+        }
+        if (/Token|Emblem/.test(face.typeLine)) {
+          out.push({ face, released: card.released_at ?? '', setType: card.set_type ?? '' })
+        }
+      }
+    }
+    path = json.has_more ? json.next_page.replace(API, '') : ''
+  }
+  return out
+}
+
 export async function printings(name: string): Promise<Info[]> {
   const q = `!"${name.split(' // ')[0]}" game:paper`
   const json = await request(`/cards/search?unique=prints&order=released&q=${encodeURIComponent(q)}`)
