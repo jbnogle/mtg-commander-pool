@@ -14,11 +14,17 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const { state, cache, need } = ctx
   const [filter, setFilter] = useState<Filter>('All')
   const [open, setOpen] = useState('')
+  const [query, setQuery] = useState('')
 
   const refs = deck.cards.map(c => `${c.name}|${c.set}|${c.cn}`).join()
   useEffect(() => { void need(deck.cards) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const wanted = plain(query.trim())
+
   const match = (c: DeckCard) => {
+    const type = cache[printKey(c.name, c.set, c.cn)]?.typeLine ?? ''
+    if (wanted && !plain(`${c.name} ${type}`).includes(wanted)) return false
     const st = status(state, deck, c)
     if (filter === 'In deck') return c.inDeck > 0
     if (filter === 'Spare') return st === 'have' && c.inDeck < c.qty
@@ -43,6 +49,11 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         {FILTERS.map(f => (
           <button key={f} className={f === filter ? 'on' : ''} onClick={() => setFilter(f)}>{f}</button>
         ))}
+      </div>
+      <div className="filter">
+        <input type="search" aria-label="Filter the cards below" placeholder="⌕ Filter the cards below by name or type"
+          value={query} onChange={e => setQuery(e.target.value)} />
+        {query && <button onClick={() => setQuery('')}>Clear</button>}
       </div>
       {categories.map(cat => {
         const all = deck.cards.filter(c => c.category === cat)
@@ -69,7 +80,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
           </section>
         )
       })}
-      {!deck.cards.some(match) && <p className="muted">No cards here.</p>}
+      {!deck.cards.some(match) && <p className="muted">{wanted ? `Nothing in this list matches “${query.trim()}”.` : 'No cards here.'}</p>}
       {open && findCard(deck, open) && <CardSheet ctx={ctx} deck={deck} name={open} close={() => setOpen('')} />}
     </main>
   )
@@ -114,8 +125,9 @@ function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
 
   return (
     <div className="add">
+      <h2>Add a new card</h2>
       <form className="row" onSubmit={e => { e.preventDefault(); if (text.trim()) void search() }}>
-        <input placeholder="Add a card to the pool" value={text}
+        <input aria-label="Add a card to the pool" placeholder="Card name to add to the pool" value={text}
           onChange={e => { setText(e.target.value); if (!e.target.value) setResults(null) }} />
         <button className="primary">Search</button>
       </form>
