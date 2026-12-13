@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Ctx } from '../App'
 import {
-  DECK_SIZE, Deck, deckCount, findCard, findDeck, freeCopies, gotCopy, holders, isBasic, key,
-  lostCopy, moveCopy, putInDeck, removeFromPool, replacements, takeOut, updateCard,
+  DECK_SIZE, Deck, addOne, copyLimit, deckCount, findCard, findDeck, freeCopies, gotCopy, holders, isBasic, key,
+  lostCopy, moveCopy, putInDeck, removeFromPool, replacements, takeOne, updateCard,
 } from '../model'
 import { Info, printKey, printings } from '../scryfall'
 import { money } from './DeckView'
@@ -21,6 +21,8 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
   const others = holders(state, card.name, deck.id)
   const full = deckCount(deck) >= DECK_SIZE
   const wantsMore = card.inDeck < card.qty
+  const limit = copyLimit(card.name)
+  const canAdd = !full && free > 0 && (wantsMore || card.qty < limit)
 
   const showPrints = async () => {
     try {
@@ -46,24 +48,29 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
         </p>
 
         {wantsMore && full && <p className="warn">This deck is at {DECK_SIZE}. Take a card out before adding this one.</p>}
-        <div className="actions">
-          {wantsMore && free > 0 && !full && (
-            <button className="primary" onClick={() => update(putInDeck(state, deck.id, name))}>Put in deck</button>
-          )}
-          {card.inDeck > 0 && <button onClick={() => update(takeOut(state, deck.id, name))}>Take out of deck</button>}
-          {wantsMore && free === 0 && !full && others.map(o => (
-            <button className="primary" key={o.id}
-              onClick={() => { update(moveCopy(state, o.id, deck.id, name)); setHole(o.id) }}>
-              Move here from {o.name}
-            </button>
-          ))}
-          {!basic && wantsMore && free === 0 && (
-            <button className={others.length ? '' : 'primary'} onClick={() => update(gotCopy(state, deck.id, name))}>
-              {others.length ? 'I got another copy' : 'I got it'}
-            </button>
-          )}
-          {!basic && owned > 0 && <button onClick={() => update(lostCopy(state, name, deck.id))}>I have one fewer</button>}
-        </div>
+        <Stepper label="In this deck" value={card.inDeck}
+          less={card.inDeck > 0 ? () => update(takeOne(state, deck.id, name)) : undefined}
+          more={canAdd ? () => update(addOne(state, deck.id, name)) : undefined} />
+        {!basic && (
+          <Stepper label="You own" value={owned}
+            less={owned > 0 ? () => update(lostCopy(state, name, deck.id)) : undefined}
+            more={() => update(gotCopy(state, deck.id, name))} />
+        )}
+        {(limit > 1 || card.qty > 1) && (
+          <Stepper label="Wanted in pool" value={card.qty}
+            less={card.qty > 1 ? () => update(updateCard(state, deck.id, name, { qty: card.qty - 1 })) : undefined}
+            more={card.qty < limit ? () => update(updateCard(state, deck.id, name, { qty: card.qty + 1 })) : undefined} />
+        )}
+        {wantsMore && free === 0 && !full && others.length > 0 && (
+          <div className="actions">
+            {others.map(o => (
+              <button className="primary" key={o.id}
+                onClick={() => { update(moveCopy(state, o.id, deck.id, name)); setHole(o.id) }}>
+                Move here from {o.name}
+              </button>
+            ))}
+          </div>
+        )}
 
         {hole && (
           <Replacements ctx={ctx} deckId={hole} name={name} />
@@ -73,13 +80,6 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
           <input value={category} onChange={e => setCategory(e.target.value)}
             onBlur={() => update(updateCard(state, deck.id, name, { category: category.trim() || 'Other' }))} />
         </label>
-        {isBasic(card.name) && (
-          <div className="row stepper">
-            <button onClick={() => update(updateCard(state, deck.id, name, { qty: Math.max(1, card.qty - 1) }))}>−</button>
-            <span>{card.qty} in pool</span>
-            <button onClick={() => update(updateCard(state, deck.id, name, { qty: card.qty + 1 }))}>+</button>
-          </div>
-        )}
         <div className="actions">
           <button onClick={showPrints}>Change printing</button>
           <button className="danger" onClick={() => { update(removeFromPool(state, deck.id, name)); close() }}>
@@ -98,6 +98,17 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
           </button>
         ))}
       </div>
+    </div>
+  )
+}
+
+function Stepper({ label, value, less, more }: { label: string; value: number; less?: () => void; more?: () => void }) {
+  return (
+    <div className="row stepper">
+      <span>{label}</span>
+      <button aria-label={`${label}: one fewer`} disabled={!less} onClick={less}>−</button>
+      <strong>{value}</strong>
+      <button aria-label={`${label}: one more`} disabled={!more} onClick={more}>+</button>
     </div>
   )
 }

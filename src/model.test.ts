@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { importDeck, parseExport } from './importer'
-import { buyList, deckCount, emptyState, findCard, moveCopy, poolCount, replacements, status, gotCopy, lostCopy } from './model'
+import { buyList, deckCount, emptyState, findCard, moveCopy, poolCount, replacements, status, gotCopy, lostCopy, addOne, shortfall } from './model'
 
 const A = `1x Test Queen (abc) 1 [Commander{top}] ^Have,#37d67a^
 1x Sol Ring (trc) 499 [Ramp] ^Have,#37d67a^
@@ -59,5 +59,28 @@ describe('shared collection', () => {
     s = lostCopy(s, 'Three Visits', 'a')
     expect(findCard(s.decks[0], 'Three Visits')!.inDeck).toBe(0)
     expect(s.owned['three visits']).toBeUndefined()
+  })
+})
+
+describe('multiple copies', () => {
+  const nine = () => importDeck(emptyState(), 'n', 'N', parseExport('1x Nazgûl (ltr) 100 [Creature] ^Have,#37d67a^').lines, false)
+  const card = (s: ReturnType<typeof nine>) => findCard(s.decks[0], 'Nazgûl')!
+  it('adds a second Nazgûl to the deck', () => {
+    const s = addOne(gotCopy(nine(), 'n', 'Nazgûl'), 'n', 'Nazgûl')
+    expect([card(s).qty, card(s).inDeck, s.owned['nazgûl']]).toEqual([2, 2, 2])
+  })
+  it('stops at nine', () => {
+    let s = nine()
+    for (let i = 0; i < 12; i++) s = addOne(gotCopy(s, 'n', 'Nazgûl'), 'n', 'Nazgûl')
+    expect(card(s).inDeck).toBe(9)
+  })
+  it('keeps other cards to one per deck', () => {
+    const s = addOne(gotCopy(load(), 'a', 'Sol Ring'), 'a', 'Sol Ring')
+    expect(findCard(s.decks[0], 'Sol Ring')!.qty).toBe(1)
+  })
+  it('counts a partly owned card as needed', () => {
+    const s = nine()
+    card(s).qty = 3
+    expect([status(s, s.decks[0], card(s)), shortfall(s, card(s))]).toEqual(['need', 2])
   })
 })

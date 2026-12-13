@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
-import { DECK_SIZE, Deck, DeckCard, addToPool, deckCount, findCard, holders, key, poolCount, status } from '../model'
+import { DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, holders, key, poolCount, status } from '../model'
 import { Info, printKey, searchCards } from '../scryfall'
 import { CardSheet } from './CardSheet'
 
@@ -59,7 +59,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
                 <button className="line" key={key(c.name)} onClick={() => setOpen(c.name)}>
                   <span>{c.qty > 1 ? `${c.qty}× ` : ''}{c.name}</span>
                   <small>{money(cache[printKey(c.name, c.set, c.cn)]?.price)}</small>
-                  <em className={c.inDeck ? 'deck' : st}>{label}</em>
+                  <em className={c.inDeck >= c.qty ? 'deck' : st}>{label}</em>
                 </button>
               )
             })}
@@ -114,10 +114,11 @@ function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
           </label>
           {!results.length && <p className="muted">No legal cards match{colors ? " your commander's colors" : ''}.</p>}
           {results.map(r => {
-            const added = !!findCard(deck, r.name)
+            const inPool = findCard(deck, r.name)?.qty ?? 0
+            const added = inPool >= copyLimit(r.name)
             return (
               <button className="line" key={r.set + r.cn} disabled={added} onClick={() => add(r)}>
-                <span>{r.name}</span><small>{money(r.price)}</small><em>{added ? 'In pool' : 'Add'}</em>
+                <span>{r.name}</span><small>{money(r.price)}</small><em>{added ? 'In pool' : inPool ? 'Add another' : 'Add'}</em>
               </button>
             )
           })}

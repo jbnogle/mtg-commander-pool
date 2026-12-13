@@ -28,6 +28,18 @@ export const key = (name: string) => name.split(' // ')[0].trim().toLowerCase()
 export const isBasic = (name: string) =>
   /^(snow-covered )?(plains|island|swamp|mountain|forest|wastes)$/.test(key(name))
 
+// Cards whose own rules text allows more than one copy in a Commander deck.
+const COPY_LIMITS: Record<string, number> = {
+  'nazgul': 9, 'seven dwarves': 7, 'relentless rats': Infinity, 'rat colony': Infinity,
+  'shadowborn apostle': Infinity, 'persistent petitioners': Infinity, "dragon's approach": Infinity,
+  'slime against humanity': Infinity, 'hare apparent': Infinity, 'templar knight': Infinity,
+  "tempest hawk": Infinity, 'cid, timeless artificer': Infinity,
+}
+
+/** Most copies of this card one deck may hold. */
+export const copyLimit = (name: string) =>
+  isBasic(name) ? Infinity : COPY_LIMITS[key(name).normalize('NFD').replace(/\p{M}/gu, '')] ?? 1
+
 export const findDeck = (s: State, id: string) => s.decks.find(d => d.id === id)!
 export const findCard = (d: Deck, name: string) => d.cards.find(c => key(c.name) === key(name))
 
@@ -51,8 +63,7 @@ export type Status = 'have' | 'elsewhere' | 'need'
 
 export function status(s: State, deck: Deck, c: DeckCard): Status {
   if (c.inDeck >= c.qty || freeCopies(s, c.name) > 0) return 'have'
-  if (holders(s, c.name, deck.id).length) return 'elsewhere'
-  return c.inDeck > 0 ? 'have' : 'need'
+  return holders(s, c.name, deck.id).length ? 'elsewhere' : 'need'
 }
 
 /** Copies this deck still has to get hold of. */
@@ -82,6 +93,25 @@ export const takeOut = (s: State, deckId: string, name: string) =>
   change(s, n => {
     const c = findCard(findDeck(n, deckId), name)
     if (c) c.inDeck = 0
+  })
+
+/** One more copy into the deck, raising the pool quantity if the card allows it. */
+export const addOne = (s: State, deckId: string, name: string) =>
+  change(s, n => {
+    const d = findDeck(n, deckId)
+    const c = findCard(d, name)
+    if (!c || !freeCopies(n, name) || !room(d)) return
+    if (c.inDeck >= c.qty) {
+      if (c.qty >= copyLimit(name)) return
+      c.qty += 1
+    }
+    c.inDeck += 1
+  })
+
+export const takeOne = (s: State, deckId: string, name: string) =>
+  change(s, n => {
+    const c = findCard(findDeck(n, deckId), name)
+    if (c && c.inDeck > 0) c.inDeck -= 1
   })
 
 /** The user acquired a copy for this deck. */
@@ -130,7 +160,7 @@ export const addToPool = (s: State, deckId: string, card: Omit<DeckCard, 'inDeck
     const d = findDeck(n, deckId)
     const existing = findCard(d, card.name)
     if (!existing) d.cards.push({ ...card, qty: 1, inDeck: 0 })
-    else if (isBasic(card.name)) existing.qty += 1
+    else if (existing.qty < copyLimit(card.name)) existing.qty += 1
   })
 
 export const updateCard = (s: State, deckId: string, name: string, patch: Partial<DeckCard>) =>
