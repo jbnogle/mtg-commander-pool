@@ -5,12 +5,13 @@ import { DECK_SIZE, Deck, DeckCard, gotCopy, key } from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
+import { BestSets } from './BestSets'
 import { bySet, collectorNumber, setLabel } from './sets'
 
 export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const { state, cache, need, update } = ctx
   const [open, setOpen] = useState('')
-  const [group, setGroup] = useState<'category' | 'set'>('category')
+  const [group, setGroup] = useState<'category' | 'set' | 'best'>('category')
   const refs = deck.cards.map(c => `${c.name}|${c.set}|${c.cn}`).join()
   useEffect(() => { void need(deck.cards) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -78,9 +79,14 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         <div className="chips">
           <button className={group === 'category' ? 'on' : ''} onClick={() => setGroup('category')}>By category</button>
           <button className={group === 'set' ? 'on' : ''} onClick={() => setGroup('set')}>By set</button>
+          <button className={group === 'best' ? 'on' : ''} onClick={() => setGroup('best')}>Best sets</button>
         </div>
       )}
-      {sorted.map((x, i) => (
+      {group === 'best' && buy.length > 0 && (
+        <BestSets items={buy.map(x => ({ name: x.card.name, qty: x.qty }))}
+          onGot={name => update(gotCopy(state, deck.id, name))} />
+      )}
+      {group !== 'best' && sorted.map((x, i) => (
         <Fragment key={key(x.card.name)}>
           {(i === 0 || heading(x) !== heading(sorted[i - 1])) && <h4>{heading(x)}</h4>}
           {line(x)}

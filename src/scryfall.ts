@@ -147,6 +147,32 @@ export async function searchTheme(query: string, colors: string[]): Promise<Info
   return (json.data ?? []).map(toInfo)
 }
 
+const SPECIAL_TYPES = ['promo', 'memorabilia', 'token', 'box', 'masterpiece']
+
+/** All paper printings of several cards at once, following every page of results. */
+export async function searchPrintings(names: string[]) {
+  const any = names.map(n => `!"${n.split(' // ')[0].replace(/"/g, '')}"`).join(' or ')
+  let path = `/cards/search?unique=prints&q=${encodeURIComponent(`(${any}) game:paper`)}`
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const out: any[] = []
+  while (path) {
+    const json = await request(path)
+    out.push(...(json.data ?? []))
+    path = json.has_more ? json.next_page.replace(API, '') : ''
+  }
+  return out.map(card => {
+    const info = toInfo(card)
+    return {
+      name: info.name,
+      print: {
+        set: info.set, setName: info.setName ?? '', cn: info.cn, price: info.price,
+        released: card.released_at ?? '', image: info.image, url: info.url,
+        special: SPECIAL_TYPES.includes(card.set_type) || ['plst', 'sld'].includes(info.set),
+      },
+    }
+  })
+}
+
 export async function printings(name: string): Promise<Info[]> {
   const q = `!"${name.split(' // ')[0]}" game:paper`
   const json = await request(`/cards/search?unique=prints&order=released&q=${encodeURIComponent(q)}`)

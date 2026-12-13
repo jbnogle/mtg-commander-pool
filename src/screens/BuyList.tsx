@@ -4,12 +4,13 @@ import { buyList, forDeck, gotCopy, key, findCard } from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
+import { BestSets } from './BestSets'
 import { bySet, collectorNumber, setLabel } from './sets'
 
 export function BuyList({ ctx }: { ctx: Ctx }) {
   const { state, cache, need } = ctx
   const [perDeck, setPerDeck] = useState(false)
-  const [sort, setSort] = useState<'price' | 'name' | 'set'>('price')
+  const [sort, setSort] = useState<'price' | 'name' | 'set' | 'best'>('price')
   const [copied, setCopied] = useState(false)
   const [open, setOpen] = useState('')
   const [deckId, setDeckId] = useState('')
@@ -65,9 +66,11 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         <button className={sort === 'price' ? 'on' : ''} onClick={() => setSort('price')}>By price</button>
         <button className={sort === 'name' ? 'on' : ''} onClick={() => setSort('name')}>By name</button>
         <button className={sort === 'set' ? 'on' : ''} onClick={() => setSort('set')}>By set</button>
+        <button className={sort === 'best' ? 'on' : ''} onClick={() => setSort('best')}>Best sets</button>
         {lines.length > 0 && <button onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>}
       </div>
-      {lines.map((l, i) => (
+      {sort === 'best' && lines.length > 0 && <BestSets items={lines} onGot={got} />}
+      {sort !== 'best' && lines.map((l, i) => (
         <Fragment key={key(l.name)}>
           {sort === 'set' && (i === 0 || setOf(l) !== setOf(lines[i - 1])) && <h3>{setOf(l)}</h3>}
         <div className="line">
