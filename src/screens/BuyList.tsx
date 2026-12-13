@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Ctx } from '../App'
-import { buyList, gotCopy, key, findCard } from '../model'
+import { buyList, forDeck, gotCopy, key, findCard } from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
@@ -12,7 +12,10 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
   const [sort, setSort] = useState<'price' | 'name' | 'set'>('price')
   const [copied, setCopied] = useState(false)
   const [open, setOpen] = useState('')
-  const lines = buyList(state, perDeck).map(l => ({ ...l, price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
+  const [deckId, setDeckId] = useState('')
+  const only = state.decks.find(d => d.id === deckId)
+  const everything = buyList(state, perDeck)
+  const lines = (only ? forDeck(everything, only) : everything).map(l => ({ ...l, price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
   lines.sort((a, b) => (sort === 'price' ? (b.price ?? -1) - (a.price ?? -1) : 0) || a.name.localeCompare(b.name))
   const info = (l: { name: string; set?: string; cn?: string }) => cache[printKey(l.name, l.set, l.cn)]
   const setOf = (l: (typeof lines)[number]) => setLabel(l, info(l))
@@ -25,7 +28,11 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
   useEffect(() => { void need(lines) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const got = (name: string) => {
-    const deck = state.decks.find(d => findCard(d, name))!
+    // The chosen deck gets the card, otherwise the first one still waiting for it.
+    const deck = only ?? state.decks.find(d => {
+      const c = findCard(d, name)
+      return c && c.inDeck < c.qty
+    })!
     ctx.update(gotCopy(state, deck.id, name))
   }
 
@@ -42,6 +49,14 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
       <p className="counts"><strong>{lines.reduce((n, l) => n + l.qty, 0)} cards · {money(total)}</strong></p>
       {unpriced > 0 && <p className="muted">{unpriced} without a price are not in the total.</p>}
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
+      {state.decks.length > 0 && (
+        <label>Deck
+          <select value={only?.id ?? ''} onChange={e => { setDeckId(e.target.value); setCopied(false) }}>
+            <option value="">All decks</option>
+            {state.decks.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </label>
+      )}
       <label className="check">
         <input type="checkbox" checked={perDeck} onChange={e => setPerDeck(e.target.checked)} />
         <span>Buy a separate copy for every deck</span>

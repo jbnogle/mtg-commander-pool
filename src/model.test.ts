@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { importDeck, parseExport } from './importer'
-import { buyList, deckCount, emptyState, findCard, moveCopy, poolCount, replacements, status, gotCopy, lostCopy, addOne, shortfall } from './model'
+import { buyList, deckCount, emptyState, findCard, moveCopy, poolCount, replacements, status, gotCopy, lostCopy, addOne, shortfall, forDeck } from './model'
 
 const A = `1x Test Queen (abc) 1 [Commander{top}] ^Have,#37d67a^
 1x Sol Ring (trc) 499 [Ramp] ^Have,#37d67a^
@@ -82,5 +82,14 @@ describe('multiple copies', () => {
     const s = nine()
     card(s).qty = 3
     expect([status(s, s.decks[0], card(s)), shortfall(s, card(s))]).toEqual(['need', 2])
+  })
+})
+
+describe('buy list by deck', () => {
+  it('keeps only what that deck is waiting on', () => {
+    const s = load()
+    expect(forDeck(buyList(s, false), s.decks[0]).map(l => l.name)).toEqual(['Three Visits', 'Clock of Omens'])
+    expect(forDeck(buyList(s, false), s.decks[1])).toEqual([])
+    expect(forDeck(buyList(s, true), s.decks[1]).map(l => l.name)).toEqual(['Sol Ring'])
   })
 })

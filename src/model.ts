@@ -205,3 +205,12 @@ export function buyList(s: State, perDeckCopies: boolean): BuyLine[] {
     }))
     .filter(l => l.qty > 0)
 }
+
+/** The part of a buy list that one deck is still waiting on. */
+export function forDeck(lines: BuyLine[], deck: Deck): BuyLine[] {
+  return lines.flatMap(l => {
+    const c = findCard(deck, l.name)
+    const open = c ? c.qty - c.inDeck : 0
+    return open > 0 ? [{ ...l, qty: Math.min(l.qty, open), set: c!.set, cn: c!.cn }] : []
+  })
+}
