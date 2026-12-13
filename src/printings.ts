@@ -47,7 +47,13 @@ export async function fetchPrints(names: string[]): Promise<Prints> {
 export interface SetGroup {
   set: string
   setName: string
-  cards: { name: string; print: Print; alsoIn: string[] }[]
+  cards: SetCard[]
+}
+export interface SetCard {
+  name: string
+  print: Print
+  alsoIn: string[]
+  home?: string // set when this is a repeat of a card counted under an earlier or later set
 }
 
 /**
@@ -68,6 +74,12 @@ export function bestSets(names: string[], prints: Prints, includeSpecial: boolea
     options.set(name, sets)
   }
 
+  const entry = (name: string, set: string): SetCard => ({
+    name,
+    print: options.get(name)!.get(set)!,
+    alsoIn: [...options.get(name)!.keys()].filter(s => s !== set),
+  })
+
   const left = new Set(names.filter(n => options.get(n)!.size))
   const groups: SetGroup[] = []
   while (left.size) {
@@ -86,14 +98,17 @@ export function bestSets(names: string[], prints: Prints, includeSpecial: boolea
       set,
       setName: best.print.setName,
       cards: best.names
-        .map(name => ({
-          name,
-          print: options.get(name)!.get(set)!,
-          alsoIn: [...options.get(name)!.keys()].filter(s => s !== set),
-        }))
-        .sort((a, b) => a.print.cn.localeCompare(b.print.cn, undefined, { numeric: true })),
+        .map(name => entry(name, set)),
     })
     best.names.forEach(n => left.delete(n))
+  }
+  // Repeat each card under the other sets on the route, so it can be picked up from any of them.
+  const homes = groups.flatMap(g => g.cards.map(c => ({ name: c.name, home: g.set })))
+  for (const g of groups) {
+    for (const { name, home } of homes) {
+      if (home !== g.set && options.get(name)!.has(g.set)) g.cards.push({ ...entry(name, g.set), home })
+    }
+    g.cards.sort((a, b) => a.print.cn.localeCompare(b.print.cn, undefined, { numeric: true }))
   }
   return { groups, missing: names.filter(n => !options.get(n)!.size) }
 }
