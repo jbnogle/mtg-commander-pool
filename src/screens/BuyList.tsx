@@ -4,6 +4,7 @@ import { buyList, gotCopy, key, findCard } from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
+import { bySet, collectorNumber, setLabel } from './sets'
 
 export function BuyList({ ctx }: { ctx: Ctx }) {
   const { state, cache, need } = ctx
@@ -13,15 +14,10 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
   const [open, setOpen] = useState('')
   const lines = buyList(state, perDeck).map(l => ({ ...l, price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
   lines.sort((a, b) => (sort === 'price' ? (b.price ?? -1) - (a.price ?? -1) : 0) || a.name.localeCompare(b.name))
-  const setOf = (l: (typeof lines)[number]) => {
-    const info = cache[printKey(l.name, l.set, l.cn)]
-    const code = info?.set ?? l.set
-    return code ? `${info?.setName || code.toUpperCase()}${info?.setName ? ` (${code.toUpperCase()})` : ''}` : 'Unknown set'
-  }
-  const cnOf = (l: (typeof lines)[number]) => cache[printKey(l.name, l.set, l.cn)]?.cn ?? l.cn ?? ''
-  if (sort === 'set') {
-    lines.sort((a, b) => setOf(a).localeCompare(setOf(b)) || cnOf(a).localeCompare(cnOf(b), undefined, { numeric: true }))
-  }
+  const info = (l: { name: string; set?: string; cn?: string }) => cache[printKey(l.name, l.set, l.cn)]
+  const setOf = (l: (typeof lines)[number]) => setLabel(l, info(l))
+  const cnOf = (l: (typeof lines)[number]) => collectorNumber(l, info(l))
+  if (sort === 'set') lines.sort(bySet(info))
   const total = lines.reduce((n, l) => n + (l.price ?? 0) * l.qty, 0)
   const unpriced = lines.filter(l => l.price == null).length
 

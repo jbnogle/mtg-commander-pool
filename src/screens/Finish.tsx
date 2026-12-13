@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { plan } from '../finish'
-import { DECK_SIZE, Deck, gotCopy, key } from '../model'
+import { DECK_SIZE, Deck, DeckCard, gotCopy, key } from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
+import { bySet, collectorNumber, setLabel } from './sets'
 
 export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const { state, cache, need, update } = ctx
   const [open, setOpen] = useState('')
+  const [group, setGroup] = useState<'category' | 'set'>('category')
   const refs = deck.cards.map(c => `${c.name}|${c.set}|${c.cn}`).join()
   useEffect(() => { void need(deck.cards) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -29,12 +31,19 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const line = (x: (typeof p.picks)[number]) => (
     <div className="line" key={key(x.card.name) + x.owned}>
       <button className="peek" onClick={() => setOpen(x.card.name)}>
-        <span>{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{x.card.category}</i></span>
+        <span>{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{group === 'set' && !x.owned && collectorNumber(x.card, info(x.card)) ? `#${collectorNumber(x.card, info(x.card))} · ` : ''}{x.card.category}</i></span>
         <small>{x.owned ? 'Owned' : money(x.price)}</small>
       </button>
       {!x.owned && <button onClick={() => update(gotCopy(state, deck.id, x.card.name))}>Got it</button>}
     </div>
   )
+
+  const inSetOrder = bySet<DeckCard>(info)
+  const sorted = [...buy].sort((a, b) => group === 'set'
+    ? inSetOrder(a.card, b.card)
+    : a.card.category.localeCompare(b.card.category) || (a.price ?? 0) - (b.price ?? 0))
+  const heading = (x: (typeof buy)[number]) =>
+    group === 'set' ? setLabel(x.card, info(x.card)) : x.card.category
 
   const shown = deck.cards.find(c => c.name === open)
 
@@ -65,7 +74,18 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       </details>
 
       {buy.length > 0 && <h3>To buy</h3>}
-      {[...buy].sort((a, b) => a.card.category.localeCompare(b.card.category) || (a.price ?? 0) - (b.price ?? 0)).map(line)}
+      {buy.length > 0 && (
+        <div className="chips">
+          <button className={group === 'category' ? 'on' : ''} onClick={() => setGroup('category')}>By category</button>
+          <button className={group === 'set' ? 'on' : ''} onClick={() => setGroup('set')}>By set</button>
+        </div>
+      )}
+      {sorted.map((x, i) => (
+        <Fragment key={key(x.card.name)}>
+          {(i === 0 || heading(x) !== heading(sorted[i - 1])) && <h4>{heading(x)}</h4>}
+          {line(x)}
+        </Fragment>
+      ))}
       {free.length > 0 && <h3>Add from cards you own</h3>}
       {free.map(line)}
       {shown && <Preview name={shown.name} info={info(shown)} close={() => setOpen('')} />}
