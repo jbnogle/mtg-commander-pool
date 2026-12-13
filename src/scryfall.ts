@@ -8,6 +8,7 @@ const DAY = 24 * 60 * 60 * 1000
 export interface Info {
   name: string
   set: string
+  setName?: string
   cn: string
   image: string
   typeLine: string
@@ -44,6 +45,7 @@ export function toInfo(card: any): Info {
   return {
     name: card.name,
     set: card.set,
+    setName: card.set_name ?? '',
     cn: card.collector_number,
     image: face?.image_uris?.normal ?? '',
     typeLine: card.type_line ?? '',
@@ -73,7 +75,7 @@ export async function fetchCards(refs: Ref[], cache: Cache, force = false): Prom
   const stale = new Map<string, Ref>()
   for (const r of refs) {
     const k = printKey(r.name, r.set, r.cn)
-    if (force || !cache[k] || Date.now() - cache[k].at > DAY) stale.set(k, r)
+    if (force || !cache[k] || cache[k].setName === undefined || Date.now() - cache[k].at > DAY) stale.set(k, r)
   }
   const found: Cache = {}
   const run = async (list: [string, Ref][], byName: boolean) => {

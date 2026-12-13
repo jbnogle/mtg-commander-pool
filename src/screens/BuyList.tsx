@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { buyList, gotCopy, key, findCard } from '../model'
 import { printKey } from '../scryfall'
@@ -8,11 +8,20 @@ import { Preview } from './Preview'
 export function BuyList({ ctx }: { ctx: Ctx }) {
   const { state, cache, need } = ctx
   const [perDeck, setPerDeck] = useState(false)
-  const [sort, setSort] = useState<'price' | 'name'>('price')
+  const [sort, setSort] = useState<'price' | 'name' | 'set'>('price')
   const [copied, setCopied] = useState(false)
   const [open, setOpen] = useState('')
   const lines = buyList(state, perDeck).map(l => ({ ...l, price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
   lines.sort((a, b) => (sort === 'price' ? (b.price ?? -1) - (a.price ?? -1) : 0) || a.name.localeCompare(b.name))
+  const setOf = (l: (typeof lines)[number]) => {
+    const info = cache[printKey(l.name, l.set, l.cn)]
+    const code = info?.set ?? l.set
+    return code ? `${info?.setName || code.toUpperCase()}${info?.setName ? ` (${code.toUpperCase()})` : ''}` : 'Unknown set'
+  }
+  const cnOf = (l: (typeof lines)[number]) => cache[printKey(l.name, l.set, l.cn)]?.cn ?? l.cn ?? ''
+  if (sort === 'set') {
+    lines.sort((a, b) => setOf(a).localeCompare(setOf(b)) || cnOf(a).localeCompare(cnOf(b), undefined, { numeric: true }))
+  }
   const total = lines.reduce((n, l) => n + (l.price ?? 0) * l.qty, 0)
   const unpriced = lines.filter(l => l.price == null).length
 
@@ -44,16 +53,20 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
       <div className="chips">
         <button className={sort === 'price' ? 'on' : ''} onClick={() => setSort('price')}>By price</button>
         <button className={sort === 'name' ? 'on' : ''} onClick={() => setSort('name')}>By name</button>
+        <button className={sort === 'set' ? 'on' : ''} onClick={() => setSort('set')}>By set</button>
         {lines.length > 0 && <button onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>}
       </div>
-      {lines.map(l => (
-        <div className="line" key={key(l.name)}>
+      {lines.map((l, i) => (
+        <Fragment key={key(l.name)}>
+          {sort === 'set' && (i === 0 || setOf(l) !== setOf(lines[i - 1])) && <h3>{setOf(l)}</h3>}
+        <div className="line">
           <button className="peek" onClick={() => setOpen(l.name)}>
-            <span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{l.decks.join(', ')}</i></span>
+            <span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{sort === 'set' && cnOf(l) ? `#${cnOf(l)} · ` : ''}{l.decks.join(', ')}</i></span>
             <small>{money(l.price)}</small>
           </button>
           <button onClick={() => got(l.name)}>Got it</button>
         </div>
+        </Fragment>
       ))}
       {!lines.length && <p className="muted">Nothing to buy.</p>}
       {shown && <Preview name={shown.name} info={cache[printKey(shown.name, shown.set, shown.cn)]} close={() => setOpen('')} />}
