@@ -15,6 +15,8 @@ export interface Info {
   text?: string
   cmc?: number
   rank?: number
+  tokens?: string[] // ids of the tokens and emblems this card makes
+  stats?: string // power/toughness
   colors: string[] // color identity
   price: number | null
   url: string
@@ -55,7 +57,12 @@ export function toInfo(card: any): Info {
     text: card.oracle_text ?? card.card_faces?.map((x: { oracle_text?: string }) => x.oracle_text ?? '').join('\n') ?? '',
     cmc: card.cmc ?? 0,
     rank: card.edhrec_rank,
-    colors: card.color_identity ?? [],
+    stats: card.power != null ? `${card.power}/${card.toughness}` : '',
+    tokens: (card.all_parts ?? [])
+      .filter((p: { id: string; component: string; type_line?: string }) =>
+        p.id !== card.id && (p.component === 'token' || p.type_line?.startsWith('Emblem')))
+      .map((p: { id: string }) => p.id),
+    colors: card.color_identity ?? card.colors ?? [],
     price: price ? Number(price) : null,
     url: card.scryfall_uri ?? '',
     at: Date.now(),
@@ -81,7 +88,7 @@ export async function fetchCards(refs: Ref[], cache: Cache, force = false): Prom
   const stale = new Map<string, Ref>()
   for (const r of refs) {
     const k = printKey(r.name, r.set, r.cn)
-    if (force || !cache[k] || cache[k].text === undefined || Date.now() - cache[k].at > DAY) stale.set(k, r)
+    if (force || !cache[k] || cache[k].tokens === undefined || Date.now() - cache[k].at > DAY) stale.set(k, r)
   }
   const found: Cache = {}
   const run = async (list: [string, Ref][], byName: boolean) => {
@@ -171,6 +178,19 @@ export async function searchPrintings(names: string[]) {
       },
     }
   })
+}
+
+export async function fetchById(ids: string[]) {
+  const found: Cache = {}
+  for (let i = 0; i < ids.length; i += 75) {
+    const json = await request('/cards/collection', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifiers: ids.slice(i, i + 75).map(id => ({ id })) }),
+    })
+    for (const card of json.data ?? []) found[card.id] = toInfo(card)
+  }
+  return found
 }
 
 export async function printings(name: string): Promise<Info[]> {

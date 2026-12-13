@@ -38,7 +38,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
       {deckCount(deck) < DECK_SIZE && <p><a href={`#/deck/${deck.id}/finish`}>Cheapest way to finish ›</a></p>}
       <AddCard ctx={ctx} deck={deck} />
-      <p><a href={`#/deck/${deck.id}/suggest`}>Suggested cards ›</a></p>
+      <p><a href={`#/deck/${deck.id}/suggest`}>Suggested cards ›</a> · <a href={`#/deck/${deck.id}/tokens`}>Tokens ›</a></p>
       <div className="chips">
         {FILTERS.map(f => (
           <button key={f} className={f === filter ? 'on' : ''} onClick={() => setFilter(f)}>{f}</button>

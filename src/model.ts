@@ -22,6 +22,7 @@ export interface State {
   decks: Deck[]
   owned: Record<string, number> // key(name) -> physical copies
   basicsOwned: boolean
+  haveTokens?: string[] // tokens owned, shared by all decks
 }
 
 export const DECK_SIZE = 100
