@@ -1,12 +1,14 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { plan } from '../finish'
 import { DECK_SIZE, Deck, gotCopy, key } from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
+import { Preview } from './Preview'
 
 export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const { state, cache, need, update } = ctx
+  const [open, setOpen] = useState('')
   const refs = deck.cards.map(c => `${c.name}|${c.set}|${c.cn}`).join()
   useEffect(() => { void need(deck.cards) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -26,11 +28,15 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
 
   const line = (x: (typeof p.picks)[number]) => (
     <div className="line" key={key(x.card.name) + x.owned}>
-      <span>{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{x.card.category}</i></span>
-      <small>{x.owned ? 'Owned' : money(x.price)}</small>
+      <button className="peek" onClick={() => setOpen(x.card.name)}>
+        <span>{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{x.card.category}</i></span>
+        <small>{x.owned ? 'Owned' : money(x.price)}</small>
+      </button>
       {!x.owned && <button onClick={() => update(gotCopy(state, deck.id, x.card.name))}>Got it</button>}
     </div>
   )
+
+  const shown = deck.cards.find(c => c.name === open)
 
   return (
     <main>
@@ -62,6 +68,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       {[...buy].sort((a, b) => a.card.category.localeCompare(b.card.category) || (a.price ?? 0) - (b.price ?? 0)).map(line)}
       {free.length > 0 && <h3>Add from cards you own</h3>}
       {free.map(line)}
+      {shown && <Preview name={shown.name} info={info(shown)} close={() => setOpen('')} />}
     </main>
   )
 }
