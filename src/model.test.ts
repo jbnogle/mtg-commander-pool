@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+import { importDeck, parseExport } from './importer'
+import { buyList, deckCount, emptyState, findCard, moveCopy, poolCount, replacements, status, gotCopy, lostCopy } from './model'
+
+const A = `1x Test Queen (abc) 1 [Commander{top}] ^Have,#37d67a^
+1x Sol Ring (trc) 499 [Ramp] ^Have,#37d67a^
+1x Cultivate (trc) 460 [Ramp] ^Have,#37d67a^
+1x Three Visits (msc) 181 [Ramp] ^Don't Have,#f47373^
+21x Forest (mdd) 301 [Land]
+1x Clock of Omens (plst) M13-202 *F* [Untap,Artifact{noDeck}]`
+
+const B = `1x Other Boss (abc) 2 [Commander{top}] ^Have,#37d67a^
+1x Sol Ring (trc) 499 [Ramp]`
+
+const load = (separate = false) => {
+  let s = importDeck(emptyState(), 'a', 'A', parseExport(A).lines, separate)
+  s = importDeck(s, 'b', 'B', parseExport(B).lines, separate)
+  return s
+}
+
+describe('importer', () => {
+  it('reads quantity, printing, category and tag', () => {
+    const { lines, skipped } = parseExport(A)
+    expect(skipped).toEqual([])
+    expect(lines[5]).toMatchObject({ name: 'Clock of Omens', set: 'plst', cn: 'M13-202', category: 'Untap', have: false })
+    expect(lines[3].have).toBe(false)
+    expect(lines[0]).toMatchObject({ commander: true, category: 'Commander' })
+  })
+  it('puts owned cards and basics in the deck', () => {
+    const a = load().decks[0]
+    expect([deckCount(a), poolCount(a)]).toEqual([24, 26])
+  })
+  it('never fills past 100', () => {
+    const s = importDeck(emptyState(), 'x', 'X', parseExport('150x Forest (mdd) 301 [Land]').lines, false)
+    expect(deckCount(s.decks[0])).toBe(100)
+  })
+})
+
+describe('shared collection', () => {
+  it('flags a card held by another deck', () => {
+    const s = load()
+    const b = s.decks[1]
+    expect(status(s, b, findCard(b, 'Sol Ring')!)).toBe('elsewhere')
+  })
+  it('buys one shared copy unless asked for one per deck', () => {
+    const s = load()
+    expect(buyList(s, false).map(l => l.name)).toEqual(['Three Visits', 'Clock of Omens'])
+    expect(buyList(s, true).map(l => l.name)).toContain('Sol Ring')
+  })
+  it('moves a copy between decks', () => {
+    const s = moveCopy(load(), 'a', 'b', 'Sol Ring')
+    expect(findCard(s.decks[0], 'Sol Ring')!.inDeck).toBe(0)
+    expect(findCard(s.decks[1], 'Sol Ring')!.inDeck).toBe(1)
+    expect(replacements(s, 'a', 'Sol Ring')).toEqual([])
+  })
+  it('records getting and losing a copy', () => {
+    let s = gotCopy(load(), 'a', 'Three Visits')
+    expect(findCard(s.decks[0], 'Three Visits')!.inDeck).toBe(1)
+    s = lostCopy(s, 'Three Visits', 'a')
+    expect(findCard(s.decks[0], 'Three Visits')!.inDeck).toBe(0)
+    expect(s.owned['three visits']).toBeUndefined()
+  })
+})

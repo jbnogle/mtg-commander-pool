@@ -1,0 +1,125 @@
+// Card data from Scryfall, cached on the device. Prices change daily, so refresh after 24 hours.
+import { key } from './model'
+
+const API = 'https://api.scryfall.com'
+const CACHE = 'mtg-card-cache-v1'
+const DAY = 24 * 60 * 60 * 1000
+
+export interface Info {
+  name: string
+  set: string
+  cn: string
+  image: string
+  typeLine: string
+  colors: string[] // color identity
+  price: number | null
+  url: string
+  at: number
+}
+
+export type Cache = Record<string, Info>
+export const printKey = (name: string, set?: string, cn?: string) =>
+  set && cn ? `${set}/${cn}`.toLowerCase() : key(name)
+
+export function loadCache(): Cache {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+export function saveCache(c: Cache) {
+  try {
+    localStorage.setItem(CACHE, JSON.stringify(c))
+  } catch {
+    // Cache is optional. Saved decks matter more than saved card data.
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function toInfo(card: any): Info {
+  const face = card.image_uris ? card : card.card_faces?.[0]
+  const price = card.prices?.usd ?? card.prices?.usd_foil ?? card.prices?.usd_etched
+  return {
+    name: card.name,
+    set: card.set,
+    cn: card.collector_number,
+    image: face?.image_uris?.normal ?? '',
+    typeLine: card.type_line ?? '',
+    colors: card.color_identity ?? [],
+    price: price ? Number(price) : null,
+    url: card.scryfall_uri ?? '',
+    at: Date.now(),
+  }
+}
+
+let last = 0
+async function request(path: string, init?: RequestInit) {
+  // Keep requests spaced out, as Scryfall asks.
+  const wait = last + 550 - Date.now()
+  last = Math.max(Date.now(), last + 550)
+  if (wait > 0) await new Promise(r => setTimeout(r, wait))
+  const res = await fetch(API + path, init)
+  if (res.status === 404) return { data: [] }
+  if (!res.ok) throw new Error(`Scryfall returned ${res.status}`)
+  return res.json()
+}
+
+export interface Ref { name: string; set?: string; cn?: string }
+
+/** Fetch whatever is missing or older than a day. Returns only the new entries. */
+export async function fetchCards(refs: Ref[], cache: Cache, force = false): Promise<Cache> {
+  const stale = new Map<string, Ref>()
+  for (const r of refs) {
+    const k = printKey(r.name, r.set, r.cn)
+    if (force || !cache[k] || Date.now() - cache[k].at > DAY) stale.set(k, r)
+  }
+  const found: Cache = {}
+  const run = async (list: [string, Ref][], byName: boolean) => {
+    for (let i = 0; i < list.length; i += 75) {
+      const batch = list.slice(i, i + 75)
+      const identifiers = batch.map(([, r]) =>
+        !byName && r.set && r.cn
+          ? { set: r.set, collector_number: r.cn }
+          : { name: r.name.split(' // ')[0] })
+      const json = await request('/cards/collection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifiers }),
+      })
+      const infos: Info[] = (json.data ?? []).map(toInfo)
+      for (const [k, r] of batch) {
+        const info = infos.find(x => printKey(x.name, x.set, x.cn) === k) ??
+          infos.find(x => key(x.name) === key(r.name))
+        if (info) found[k] = info
+      }
+    }
+  }
+  await run([...stale], false)
+  // Printings Scryfall doesn't recognise fall back to a lookup by name.
+  await run([...stale].filter(([k]) => !found[k]), true)
+  return found
+}
+
+/** Commander-legal cards whose name matches, within the commander's colors. */
+export async function searchCards(text: string, colors: string[] | null): Promise<Info[]> {
+  const words = text.replace(/["():]/g, ' ').trim().split(/\s+/).map(w => `name:"${w}"`).join(' ')
+  const identity = colors ? ` id<=${colors.join('').toLowerCase() || 'c'}` : ''
+  const q = `${words}${identity} legal:commander`
+  const json = await request(`/cards/search?order=edhrec&q=${encodeURIComponent(q)}`)
+  return (json.data ?? []).slice(0, 20).map(toInfo)
+}
+
+export async function searchCommanders(text: string): Promise<Info[]> {
+  const words = text.replace(/["():]/g, ' ').trim().split(/\s+/).map(w => `name:"${w}"`).join(' ')
+  const json = await request(
+    `/cards/search?order=edhrec&q=${encodeURIComponent(`${words} is:commander legal:commander`)}`)
+  return (json.data ?? []).slice(0, 20).map(toInfo)
+}
+
+export async function printings(name: string): Promise<Info[]> {
+  const q = `!"${name.split(' // ')[0]}" game:paper`
+  const json = await request(`/cards/search?unique=prints&order=released&q=${encodeURIComponent(q)}`)
+  return (json.data ?? []).map(toInfo)
+}

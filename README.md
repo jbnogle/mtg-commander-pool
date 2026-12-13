@@ -1,0 +1,22 @@
+# Commander Pool
+
+A phone-friendly Magic: The Gathering Commander deck builder that tracks what you own.
+
+- Each deck has an uncapped **pool** of candidates and a physical **deck** of up to 100.
+- One shared collection: a card sitting in another deck is flagged, and can be moved.
+- A buy list with Scryfall prices.
+- Import from an Archidekt text export. Cards tagged `Have` are marked owned.
+
+Data is saved in the browser. Use Settings → Export backup to keep a copy.
+
+## Develop
+
+    npm install
+    npm run dev
+    npm test
+
+## Deploy
+
+Settings → Pages → Source: **GitHub Actions**. Every push to `main` then publishes the site.
+
+Card data and images from [Scryfall](https://scryfall.com). Unofficial fan project, not affiliated with or endorsed by Wizards of the Coast.

@@ -1,0 +1,55 @@
+import { useEffect, useState } from 'react'
+import { Ctx } from '../App'
+import { buyList, gotCopy, key, findCard } from '../model'
+import { printKey } from '../scryfall'
+import { money } from './DeckView'
+
+export function BuyList({ ctx }: { ctx: Ctx }) {
+  const { state, cache, need } = ctx
+  const [perDeck, setPerDeck] = useState(false)
+  const [sort, setSort] = useState<'price' | 'name'>('price')
+  const [copied, setCopied] = useState(false)
+  const lines = buyList(state, perDeck).map(l => ({ ...l, price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
+  lines.sort((a, b) => (sort === 'price' ? (b.price ?? -1) - (a.price ?? -1) : 0) || a.name.localeCompare(b.name))
+  const total = lines.reduce((n, l) => n + (l.price ?? 0) * l.qty, 0)
+  const unpriced = lines.filter(l => l.price == null).length
+
+  const refs = lines.map(l => printKey(l.name, l.set, l.cn)).sort().join()
+  useEffect(() => { void need(lines) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const got = (name: string) => {
+    const deck = state.decks.find(d => findCard(d, name))!
+    ctx.update(gotCopy(state, deck.id, name))
+  }
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(lines.map(l => `${l.qty} ${l.name}`).join('\n'))
+    setCopied(true)
+  }
+
+  return (
+    <main>
+      <h1>Buy list</h1>
+      <p className="counts"><strong>{lines.reduce((n, l) => n + l.qty, 0)} cards · {money(total)}</strong></p>
+      {unpriced > 0 && <p className="muted">{unpriced} without a price are not in the total.</p>}
+      {ctx.offline && <p className="warn">{ctx.offline}</p>}
+      <label className="check">
+        <input type="checkbox" checked={perDeck} onChange={e => setPerDeck(e.target.checked)} />
+        <span>Buy a separate copy for every deck</span>
+      </label>
+      <div className="chips">
+        <button className={sort === 'price' ? 'on' : ''} onClick={() => setSort('price')}>By price</button>
+        <button className={sort === 'name' ? 'on' : ''} onClick={() => setSort('name')}>By name</button>
+        {lines.length > 0 && <button onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>}
+      </div>
+      {lines.map(l => (
+        <div className="line" key={key(l.name)}>
+          <span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{l.decks.join(', ')}</i></span>
+          <small>{money(l.price)}</small>
+          <button onClick={() => got(l.name)}>Got it</button>
+        </div>
+      ))}
+      {!lines.length && <p className="muted">Nothing to buy.</p>}
+    </main>
+  )
+}

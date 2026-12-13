@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'react'
+import { Ctx } from '../App'
+import { DECK_SIZE, Deck, DeckCard, addToPool, deckCount, findCard, holders, key, poolCount, status } from '../model'
+import { Info, printKey, searchCards } from '../scryfall'
+import { CardSheet } from './CardSheet'
+
+const FILTERS = ['All', 'In deck', 'Spare', 'Elsewhere', 'Need'] as const
+type Filter = (typeof FILTERS)[number]
+
+export const money = (n: number | null | undefined) => (n == null ? '—' : `$${n.toFixed(2)}`)
+
+export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
+  const { state, cache, need } = ctx
+  const [filter, setFilter] = useState<Filter>('All')
+  const [open, setOpen] = useState('')
+
+  const refs = deck.cards.map(c => `${c.name}|${c.set}|${c.cn}`).join()
+  useEffect(() => { void need(deck.cards) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const match = (c: DeckCard) => {
+    const st = status(state, deck, c)
+    if (filter === 'In deck') return c.inDeck > 0
+    if (filter === 'Spare') return st === 'have' && c.inDeck < c.qty
+    if (filter === 'Elsewhere') return st === 'elsewhere'
+    if (filter === 'Need') return st === 'need'
+    return true
+  }
+
+  const categories = [...new Set(deck.cards.map(c => c.category))]
+    .sort((a, b) => (a === 'Commander' ? -1 : b === 'Commander' ? 1 : a.localeCompare(b)))
+
+  return (
+    <main>
+      <a href="#/" className="back">‹ Decks</a>
+      <h1>{deck.name}</h1>
+      <p className="counts"><strong>Deck {deckCount(deck)}/{DECK_SIZE}</strong> · Pool {poolCount(deck)}</p>
+      {ctx.offline && <p className="warn">{ctx.offline}</p>}
+      <AddCard ctx={ctx} deck={deck} />
+      <div className="chips">
+        {FILTERS.map(f => (
+          <button key={f} className={f === filter ? 'on' : ''} onClick={() => setFilter(f)}>{f}</button>
+        ))}
+      </div>
+      {categories.map(cat => {
+        const all = deck.cards.filter(c => c.category === cat)
+        const shown = all.filter(match).sort((a, b) => a.name.localeCompare(b.name))
+        if (!shown.length) return null
+        return (
+          <section key={cat}>
+            <h3>{cat} <small>{all.reduce((n, c) => n + c.inDeck, 0)} in deck · {all.reduce((n, c) => n + c.qty, 0)} in pool</small></h3>
+            {shown.map(c => {
+              const st = status(state, deck, c)
+              const label = c.inDeck >= c.qty ? 'In deck'
+                : c.inDeck > 0 ? `${c.inDeck} of ${c.qty} in deck`
+                : st === 'have' ? 'Have'
+                : st === 'elsewhere' ? `In: ${holders(state, c.name, deck.id)[0].name}`
+                : 'Need'
+              return (
+                <button className="line" key={key(c.name)} onClick={() => setOpen(c.name)}>
+                  <span>{c.qty > 1 ? `${c.qty}× ` : ''}{c.name}</span>
+                  <small>{money(cache[printKey(c.name, c.set, c.cn)]?.price)}</small>
+                  <em className={c.inDeck ? 'deck' : st}>{label}</em>
+                </button>
+              )
+            })}
+          </section>
+        )
+      })}
+      {!deck.cards.some(match) && <p className="muted">No cards here.</p>}
+      {open && findCard(deck, open) && <CardSheet ctx={ctx} deck={deck} name={open} close={() => setOpen('')} />}
+    </main>
+  )
+}
+
+function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
+  const [text, setText] = useState('')
+  const [category, setCategory] = useState('')
+  const [results, setResults] = useState<Info[] | null>(null)
+  const [error, setError] = useState('')
+  const commander = findCard(deck, deck.commander)
+  const colors = commander ? ctx.cache[printKey(commander.name, commander.set, commander.cn)]?.colors ?? null : null
+  const categories = [...new Set(deck.cards.map(c => c.category))].filter(c => c !== 'Commander').sort()
+
+  const search = async () => {
+    setError('')
+    try {
+      setResults(await searchCards(text, colors))
+    } catch {
+      setError("Couldn't reach Scryfall. Check your connection.")
+    }
+  }
+
+  const add = (r: Info) => {
+    ctx.addInfo({ [printKey(r.name, r.set, r.cn)]: r })
+    const fallback = r.typeLine.includes('Land') ? 'Land' : 'Other'
+    ctx.update(addToPool(ctx.state, deck.id, { name: r.name, set: r.set, cn: r.cn, category: category || fallback }))
+  }
+
+  return (
+    <div className="add">
+      <form className="row" onSubmit={e => { e.preventDefault(); if (text.trim()) void search() }}>
+        <input placeholder="Add a card to the pool" value={text}
+          onChange={e => { setText(e.target.value); if (!e.target.value) setResults(null) }} />
+        <button className="primary">Search</button>
+      </form>
+      {error && <p className="warn">{error}</p>}
+      {results && (
+        <div className="results">
+          <label>Add to category{' '}
+            <select value={category} onChange={e => setCategory(e.target.value)}>
+              <option value="">Automatic</option>
+              {categories.map(c => <option key={c}>{c}</option>)}
+            </select>
+          </label>
+          {!results.length && <p className="muted">No legal cards match{colors ? " your commander's colors" : ''}.</p>}
+          {results.map(r => {
+            const added = !!findCard(deck, r.name)
+            return (
+              <button className="line" key={r.set + r.cn} disabled={added} onClick={() => add(r)}>
+                <span>{r.name}</span><small>{money(r.price)}</small><em>{added ? 'In pool' : 'Add'}</em>
+              </button>
+            )
+          })}
+          <button onClick={() => { setResults(null); setText('') }}>Done</button>
+        </div>
+      )}
+    </div>
+  )
+}
