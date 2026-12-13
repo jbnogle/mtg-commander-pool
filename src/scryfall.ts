@@ -102,13 +102,27 @@ export async function fetchCards(refs: Ref[], cache: Cache, force = false): Prom
   return found
 }
 
+const plain = (s: string) =>
+  s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’]/g, "'").trim().toLowerCase()
+
+/** The result whose full or front-face name is exactly what was typed. */
+export const exactMatch = (text: string, results: Info[]) =>
+  results.find(r => plain(r.name) === plain(text) || plain(r.name.split(' // ')[0]) === plain(text))
+
 /** Commander-legal cards whose name matches, within the commander's colors. */
 export async function searchCards(text: string, colors: string[] | null): Promise<Info[]> {
   const words = text.replace(/["():]/g, ' ').trim().split(/\s+/).map(w => `name:"${w}"`).join(' ')
   const identity = colors ? ` id<=${colors.join('').toLowerCase() || 'c'}` : ''
   const q = `${words}${identity} legal:commander`
   const json = await request(`/cards/search?order=edhrec&q=${encodeURIComponent(q)}`)
-  return (json.data ?? []).slice(0, 20).map(toInfo)
+  const all: Info[] = (json.data ?? []).map(toInfo)
+  let exact = exactMatch(text, all)
+  // Short names like "Opt" can be pushed off the first page, so ask for them directly.
+  if (!exact && json.has_more) {
+    const only = await request(`/cards/search?q=${encodeURIComponent(`!"${text.replace(/"/g, '')}"${identity} legal:commander`)}`)
+    exact = exactMatch(text, (only.data ?? []).map(toInfo))
+  }
+  return exact ? [exact, ...all.filter(r => r.name !== exact.name)].slice(0, 20) : all.slice(0, 20)
 }
 
 export async function searchCommanders(text: string): Promise<Info[]> {

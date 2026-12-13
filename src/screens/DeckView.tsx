@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, holders, key, poolCount, status } from '../model'
-import { Info, printKey, searchCards } from '../scryfall'
+import { Info, exactMatch, printKey, searchCards } from '../scryfall'
 import { CardSheet } from './CardSheet'
 
 const FILTERS = ['All', 'In deck', 'Spare', 'Elsewhere', 'Need'] as const
@@ -77,14 +77,25 @@ function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const [category, setCategory] = useState('')
   const [results, setResults] = useState<Info[] | null>(null)
   const [error, setError] = useState('')
+  const [added, setAdded] = useState<{ note: string; undo?: Deck } | null>(null)
   const commander = findCard(deck, deck.commander)
   const colors = commander ? ctx.cache[printKey(commander.name, commander.set, commander.cn)]?.colors ?? null : null
   const categories = [...new Set(deck.cards.map(c => c.category))].filter(c => c !== 'Commander').sort()
 
   const search = async () => {
     setError('')
+    setAdded(null)
     try {
-      setResults(await searchCards(text, colors))
+      const found = await searchCards(text, colors)
+      const exact = exactMatch(text, found)
+      if (!exact) return setResults(found)
+      setResults(null)
+      setText('')
+      if ((findCard(deck, exact.name)?.qty ?? 0) >= copyLimit(exact.name)) {
+        setAdded({ note: `${exact.name} is already in the pool.` })
+      } else {
+        add(exact)
+      }
     } catch {
       setError("Couldn't reach Scryfall. Check your connection.")
     }
@@ -93,7 +104,9 @@ function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const add = (r: Info) => {
     ctx.addInfo({ [printKey(r.name, r.set, r.cn)]: r })
     const fallback = r.typeLine.includes('Land') ? 'Land' : 'Other'
-    ctx.update(addToPool(ctx.state, deck.id, { name: r.name, set: r.set, cn: r.cn, category: category || fallback }))
+    const next = addToPool(ctx.state, deck.id, { name: r.name, set: r.set, cn: r.cn, category: category || fallback })
+    ctx.update(next)
+    setAdded({ note: `Added ${r.name} to ${findCard(next.decks.find(d => d.id === deck.id)!, r.name)!.category}.`, undo: deck })
   }
 
   return (
@@ -104,6 +117,18 @@ function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         <button className="primary">Search</button>
       </form>
       {error && <p className="warn">{error}</p>}
+      {added && (
+        <p className="row" role="status">
+          <span>{added.note}</span>
+          {added.undo && (
+            <button onClick={() => {
+              const before = added.undo!
+              ctx.update({ ...ctx.state, decks: ctx.state.decks.map(d => (d.id === before.id ? before : d)) })
+              setAdded(null)
+            }}>Undo</button>
+          )}
+        </p>
+      )}
       {results && (
         <div className="results">
           <label>Add to category{' '}
