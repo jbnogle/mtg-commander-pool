@@ -1,0 +1,107 @@
+import { useEffect, useState } from 'react'
+import { Ctx } from '../App'
+import { Deck, addToPool, findCard, freeCopies } from '../model'
+import { Info, printKey, searchTheme } from '../scryfall'
+import { BUCKETS, Suggestion, bucket, findThemes, infoFor, rank } from '../suggest'
+import { money } from './DeckView'
+import { Preview } from './Preview'
+
+const PAGE = 8
+const AUTO = 4 // themes switched on until the user chooses
+
+export function Suggest({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
+  const { state, cache, need, update } = ctx
+  const [results, setResults] = useState<Record<string, Info[]>>({})
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [shown, setShown] = useState<Record<string, number>>({})
+  const [open, setOpen] = useState<Suggestion | null>(null)
+
+  const refs = deck.cards.map(c => `${c.name}|${c.set}|${c.cn}`).join()
+  useEffect(() => { void need(deck.cards) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const info = infoFor(deck, cache)
+  const themes = findThemes(deck, info)
+  const chosen = deck.themes ?? themes.slice(0, AUTO).map(t => t.id)
+  const active = themes.filter(t => chosen.includes(t.id))
+  const colors = info(deck.commander)?.colors
+
+  const wanted = colors ? active.filter(t => !results[t.id]).map(t => t.id).join() : ''
+  useEffect(() => {
+    if (!wanted || !colors) return
+    let stop = false
+    void (async () => {
+      setError('')
+      try {
+        for (const t of active.filter(t => !results[t.id])) {
+          const found = await searchTheme(t.query, colors)
+          if (stop) return
+          setResults(old => ({ ...old, [t.id]: found }))
+        }
+      } catch {
+        if (!stop) setError("Couldn't reach Scryfall.")
+      }
+    })()
+    return () => { stop = true }
+  }, [wanted, attempt]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const list = rank(deck, active.flatMap(t => results[t.id] ?? []), active)
+  const loading = !error && active.some(t => !results[t.id])
+
+  const toggle = (id: string) => {
+    const next = chosen.includes(id) ? chosen.filter(x => x !== id) : [...chosen, id]
+    update({ ...state, decks: state.decks.map(d => (d.id === deck.id ? { ...d, themes: next } : d)) })
+  }
+
+  const add = (s: Suggestion) => {
+    const { name, set, cn } = s.info
+    ctx.addInfo({ [printKey(name, set, cn)]: s.info })
+    update(addToPool(state, deck.id, { name, set, cn, category: s.category }))
+  }
+
+  return (
+    <main>
+      <a href={`#/deck/${deck.id}`} className="back">‹ {deck.name}</a>
+      <h1>Suggestions</h1>
+      {!info(deck.commander) ? (
+        <p className="muted">{ctx.offline || (findCard(deck, deck.commander) ? 'Loading your commander…' : 'This deck has no commander, so there are no colors or themes to go on.')}</p>
+      ) : (
+        <>
+          <p className="muted">Themes found in your commander and pool. Tap to turn them on or off.</p>
+          <div className="chips wrap">
+            {themes.map(t => (
+              <button key={t.id} aria-pressed={chosen.includes(t.id)} className={chosen.includes(t.id) ? 'on' : ''} onClick={() => toggle(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {!themes.length && <p className="muted">No clear themes yet. Add more cards to the pool.</p>}
+          {themes.length > 0 && !active.length && <p className="muted">Turn on a theme to see cards.</p>}
+          {error && <p className="warn">{error} <button onClick={() => setAttempt(a => a + 1)}>Try again</button></p>}
+          {loading && <p className="muted" role="status">Searching…</p>}
+          {BUCKETS.map(b => {
+            const all = list.filter(s => bucket(s.info) === b)
+            if (!all.length) return null
+            const n = shown[b] ?? PAGE
+            return (
+              <section key={b}>
+                <h3>Mana value {b}</h3>
+                {all.slice(0, n).map(s => (
+                  <div className="line" key={s.info.name}>
+                    <button className="peek" onClick={() => setOpen(s)}>
+                      <span>{s.info.name}<i>{s.reasons.join(' · ')}</i></span>
+                      <small>{freeCopies(state, s.info.name) > 0 ? 'Owned' : money(s.info.price)}</small>
+                    </button>
+                    <button aria-label={`Add ${s.info.name}`} onClick={() => add(s)}>Add</button>
+                  </div>
+                ))}
+                {all.length > n && <button onClick={() => setShown(o => ({ ...o, [b]: n + PAGE }))}>Show more</button>}
+              </section>
+            )
+          })}
+        </>
+      )}
+      {open && <Preview name={open.info.name} info={open.info} close={() => setOpen(null)} />}
+    </main>
+  )
+}

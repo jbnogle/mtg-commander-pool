@@ -6,6 +6,7 @@ import { Home } from './screens/Home'
 import { DeckView } from './screens/DeckView'
 import { BuyList } from './screens/BuyList'
 import { Finish } from './screens/Finish'
+import { Suggest } from './screens/Suggest'
 import { Settings } from './screens/Settings'
 
 export interface Ctx {
@@ -70,6 +71,7 @@ export function App() {
     <div className="app">
       {saveError && <p className="warn">{saveError}</p>}
       {deck && sub === 'finish' ? <Finish key={deck.id} ctx={ctx} deck={deck} />
+        : deck && sub === 'suggest' ? <Suggest key={deck.id} ctx={ctx} deck={deck} />
         : deck ? <DeckView key={deck.id} ctx={ctx} deck={deck} />
         : page === 'buy' ? <BuyList ctx={ctx} />
         : page === 'settings' ? <Settings ctx={ctx} />

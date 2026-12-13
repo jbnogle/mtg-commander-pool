@@ -15,6 +15,7 @@ export interface Deck {
   cards: DeckCard[]
   targets?: Record<string, number> // per category, for finishing the deck
   maxCreatures?: number
+  themes?: string[] // suggestion themes switched on
 }
 
 export interface State {

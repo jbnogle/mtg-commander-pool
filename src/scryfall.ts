@@ -12,6 +12,9 @@ export interface Info {
   cn: string
   image: string
   typeLine: string
+  text?: string
+  cmc?: number
+  rank?: number
   colors: string[] // color identity
   price: number | null
   url: string
@@ -49,6 +52,9 @@ export function toInfo(card: any): Info {
     cn: card.collector_number,
     image: face?.image_uris?.normal ?? '',
     typeLine: card.type_line ?? '',
+    text: card.oracle_text ?? card.card_faces?.map((x: { oracle_text?: string }) => x.oracle_text ?? '').join('\n') ?? '',
+    cmc: card.cmc ?? 0,
+    rank: card.edhrec_rank,
     colors: card.color_identity ?? [],
     price: price ? Number(price) : null,
     url: card.scryfall_uri ?? '',
@@ -75,7 +81,7 @@ export async function fetchCards(refs: Ref[], cache: Cache, force = false): Prom
   const stale = new Map<string, Ref>()
   for (const r of refs) {
     const k = printKey(r.name, r.set, r.cn)
-    if (force || !cache[k] || cache[k].setName === undefined || Date.now() - cache[k].at > DAY) stale.set(k, r)
+    if (force || !cache[k] || cache[k].text === undefined || Date.now() - cache[k].at > DAY) stale.set(k, r)
   }
   const found: Cache = {}
   const run = async (list: [string, Ref][], byName: boolean) => {
@@ -132,6 +138,13 @@ export async function searchCommanders(text: string): Promise<Info[]> {
   const json = await request(
     `/cards/search?order=edhrec&q=${encodeURIComponent(`${words} is:commander legal:commander`)}`)
   return (json.data ?? []).slice(0, 20).map(toInfo)
+}
+
+/** Popular non-land cards matching a theme, within the commander's colors. */
+export async function searchTheme(query: string, colors: string[]): Promise<Info[]> {
+  const q = `${query} id<=${colors.join('').toLowerCase() || 'c'} legal:commander -t:land game:paper`
+  const json = await request(`/cards/search?order=edhrec&q=${encodeURIComponent(q)}`)
+  return (json.data ?? []).map(toInfo)
 }
 
 export async function printings(name: string): Promise<Info[]> {

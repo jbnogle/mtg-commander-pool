@@ -1,8 +1,5 @@
 # Backlog
 
-## High priority
-- **Suggested cards.** Detect a deck's themes from its commander and pool (creature types, keywords, rules text), search Scryfall within color identity, rank by themes matched and popularity, and show why each card was suggested.
-
 ## Planned
 - **Sync between devices.** Firebase with Google sign-in and offline support. Existing decks carry over on first sign-in.
 - **Buy list priority.** Rank cards by how badly they're wanted.
