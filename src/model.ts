@@ -13,6 +13,8 @@ export interface Deck {
   name: string
   commander: string // card name, '' if none
   cards: DeckCard[]
+  targets?: Record<string, number> // per category, for finishing the deck
+  maxCreatures?: number
 }
 
 export interface State {

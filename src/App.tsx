@@ -5,6 +5,7 @@ import { load, save } from './store'
 import { Home } from './screens/Home'
 import { DeckView } from './screens/DeckView'
 import { BuyList } from './screens/BuyList'
+import { Finish } from './screens/Finish'
 import { Settings } from './screens/Settings'
 
 export interface Ctx {
@@ -62,13 +63,14 @@ export function App() {
   }, [addInfo])
 
   const ctx: Ctx = { state, update, cache, addInfo, need, offline, go: h => { location.hash = h } }
-  const [, page, id] = hash.split('/')
+  const [, page, id, sub] = hash.split('/')
   const deck = page === 'deck' ? state.decks.find(d => d.id === id) : undefined
 
   return (
     <div className="app">
       {saveError && <p className="warn">{saveError}</p>}
-      {deck ? <DeckView key={deck.id} ctx={ctx} deck={deck} />
+      {deck && sub === 'finish' ? <Finish key={deck.id} ctx={ctx} deck={deck} />
+        : deck ? <DeckView key={deck.id} ctx={ctx} deck={deck} />
         : page === 'buy' ? <BuyList ctx={ctx} />
         : page === 'settings' ? <Settings ctx={ctx} />
         : <Home ctx={ctx} />}

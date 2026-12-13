@@ -35,6 +35,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       <h1>{deck.name}</h1>
       <p className="counts"><strong>Deck {deckCount(deck)}/{DECK_SIZE}</strong> · Pool {poolCount(deck)}</p>
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
+      {deckCount(deck) < DECK_SIZE && <p><a href={`#/deck/${deck.id}/finish`}>Cheapest way to finish ›</a></p>}
       <AddCard ctx={ctx} deck={deck} />
       <div className="chips">
         {FILTERS.map(f => (
