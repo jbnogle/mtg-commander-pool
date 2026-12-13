@@ -59,6 +59,7 @@ em.need { color: var(--bad); }
 .stepper button { min-width: 48px; }
 .stepper strong { min-width: 2ch; text-align: center; }
 summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
+.line button.peek { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; padding: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .hole { border: 1px solid var(--warn); border-radius: 12px; padding: 10px; }
 nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 1; }

@@ -3,12 +3,14 @@ import { Ctx } from '../App'
 import { buyList, gotCopy, key, findCard } from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
+import { Preview } from './Preview'
 
 export function BuyList({ ctx }: { ctx: Ctx }) {
   const { state, cache, need } = ctx
   const [perDeck, setPerDeck] = useState(false)
   const [sort, setSort] = useState<'price' | 'name'>('price')
   const [copied, setCopied] = useState(false)
+  const [open, setOpen] = useState('')
   const lines = buyList(state, perDeck).map(l => ({ ...l, price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
   lines.sort((a, b) => (sort === 'price' ? (b.price ?? -1) - (a.price ?? -1) : 0) || a.name.localeCompare(b.name))
   const total = lines.reduce((n, l) => n + (l.price ?? 0) * l.qty, 0)
@@ -27,6 +29,8 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
     setCopied(true)
   }
 
+  const shown = lines.find(l => l.name === open)
+
   return (
     <main>
       <h1>Buy list</h1>
@@ -44,12 +48,15 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
       </div>
       {lines.map(l => (
         <div className="line" key={key(l.name)}>
-          <span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{l.decks.join(', ')}</i></span>
-          <small>{money(l.price)}</small>
+          <button className="peek" onClick={() => setOpen(l.name)}>
+            <span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{l.decks.join(', ')}</i></span>
+            <small>{money(l.price)}</small>
+          </button>
           <button onClick={() => got(l.name)}>Got it</button>
         </div>
       ))}
       {!lines.length && <p className="muted">Nothing to buy.</p>}
+      {shown && <Preview name={shown.name} info={cache[printKey(shown.name, shown.set, shown.cn)]} close={() => setOpen('')} />}
     </main>
   )
 }
