@@ -25,6 +25,13 @@ describe('best sets', () => {
     const r = bestSets(['a', 'b', 'c', 'd'], data({ a: [p('big'), p('y')], b: [p('big')], c: [p('big')], d: [p('y')] }), false)
     expect(r.groups[1].cards.map(c => [c.name, c.home])).toEqual(expect.arrayContaining([['a', 'big'], ['d', undefined]]))
   })
+  it('orders sets by every needed card they hold', () => {
+    const r = bestSets(['a', 'b', 'c', 'd', 'e', 'f'], data({
+      a: [p('big'), p('two')], b: [p('big'), p('two')], c: [p('big')], d: [p('one'), p('big')],
+      e: [p('small')], f: [p('two')],
+    }), false)
+    expect(r.groups.map(g => g.set)).toEqual(['big', 'two', 'small'])
+  })
   it('keeps special-only cards and reports unknown ones', () => {
     expect(groups.flatMap(g => g.cards.map(c => c.name))).toContain('e')
     expect(missing).toEqual(['g'])

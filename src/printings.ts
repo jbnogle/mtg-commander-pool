@@ -110,5 +110,7 @@ export function bestSets(names: string[], prints: Prints, includeSpecial: boolea
     }
     g.cards.sort((a, b) => a.print.cn.localeCompare(b.print.cn, undefined, { numeric: true }))
   }
+  // Fullest set first, counting repeats. Sets that tie keep their route order.
+  groups.sort((a, b) => b.cards.length - a.cards.length)
   return { groups, missing: names.filter(n => !options.get(n)!.size) }
 }

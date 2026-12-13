@@ -39,7 +39,7 @@ export function BestSets({ items, onGot }: Props) {
   const needed = new Set(names)
   const groups = route.groups
     .map(g => ({ ...g, cards: g.cards.filter(c => needed.has(c.name) && (repeats || !c.home)) }))
-    .filter(g => g.cards.some(c => !c.home))
+    .filter(g => g.cards.length > 0)
   const missing = route.missing.filter(n => needed.has(n))
   const qty = (name: string) => items.find(i => i.name === name)?.qty ?? 1
 
@@ -55,11 +55,10 @@ export function BestSets({ items, onGot }: Props) {
         <span>Also show cards under their other sets (faded)</span>
       </label>
       {groups.map(g => {
-        const main = g.cards.filter(c => !c.home).length
-        const extra = g.cards.length - main
+        const extra = g.cards.filter(c => c.home).length
         return (
         <section key={g.set}>
-          <h4>{g.setName} ({g.set.toUpperCase()}) · {main} {main === 1 ? 'card' : 'cards'}{extra > 0 && ` + ${extra} also here`}</h4>
+          <h4>{g.setName} ({g.set.toUpperCase()}) · {g.cards.length} {g.cards.length === 1 ? 'card' : 'cards'}{extra > 0 && ` (${extra} faded)`}</h4>
           {g.cards.map(c => (
             <div className={c.home ? 'line repeat' : 'line'} style={colorStyle(items.find(i => i.name === c.name)?.colors)} key={key(c.name)}>
               <button className="peek" onClick={() => setOpen(c)}>
