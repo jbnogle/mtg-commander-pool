@@ -13,7 +13,6 @@ export function BestSets({ items, onGot }: Props) {
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [special, setSpecial] = useState(false)
-  const [repeats, setRepeats] = useState(true)
   const [open, setOpen] = useState<{ name: string; print: Print } | null>(null)
 
   const names = items.map(i => i.name)
@@ -38,7 +37,7 @@ export function BestSets({ items, onGot }: Props) {
   const route = bestSets(planned.current, prints, special)
   const needed = new Set(names)
   const groups = route.groups
-    .map(g => ({ ...g, cards: g.cards.filter(c => needed.has(c.name) && (repeats || !c.home)) }))
+    .map(g => ({ ...g, cards: g.cards.filter(c => needed.has(c.name)) }))
     .filter(g => g.cards.length > 0)
   const missing = route.missing.filter(n => needed.has(n))
   const qty = (name: string) => items.find(i => i.name === name)?.qty ?? 1
@@ -50,23 +49,21 @@ export function BestSets({ items, onGot }: Props) {
         <input type="checkbox" checked={special} onChange={e => setSpecial(e.target.checked)} />
         <span>Include promos, Secret Lair and The List</span>
       </label>
-      <label className="check">
-        <input type="checkbox" checked={repeats} onChange={e => setRepeats(e.target.checked)} />
-        <span>Also show cards under their other sets (faded)</span>
-      </label>
       {groups.map(g => {
-        const extra = g.cards.filter(c => c.home).length
+        const unique = g.cards.filter(c => !c.alsoIn.length).length
+        const multi = g.cards.length - unique
         return (
         <section key={g.set}>
-          <h4>{g.setName} ({g.set.toUpperCase()}) · {g.cards.length} {g.cards.length === 1 ? 'card' : 'cards'}{extra > 0 && ` (${extra} faded)`}</h4>
+          <h4>{g.setName} ({g.set.toUpperCase()}) · {g.cards.length} {g.cards.length === 1 ? 'card' : 'cards'}</h4>
+          <p className="muted tally">{unique} unique · {multi} multi-set</p>
           {g.cards.map(c => (
-            <div className={c.home ? 'line repeat' : 'line'} style={colorStyle(items.find(i => i.name === c.name)?.colors)} key={key(c.name)}>
+            <div className="line" style={colorStyle(items.find(i => i.name === c.name)?.colors)} key={key(c.name)}>
               <button className="peek" onClick={() => setOpen(c)}>
                 <span>
                   {qty(c.name) > 1 ? `${qty(c.name)}× ` : ''}{c.name}
                   <i>
                     #{c.print.cn}
-                    {c.alsoIn.length > 0 && ` · also ${c.alsoIn.slice(0, 4).join(', ').toUpperCase()}`}
+                    {c.alsoIn.length === 0 ? ' · Unique' : ` · Multi-set: also ${c.alsoIn.slice(0, 4).join(', ').toUpperCase()}`}
                     {c.alsoIn.length > 4 && ` +${c.alsoIn.length - 4}`}
                   </i>
                 </span>

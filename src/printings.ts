@@ -52,13 +52,12 @@ export interface SetGroup {
 export interface SetCard {
   name: string
   print: Print
-  alsoIn: string[]
-  home?: string // set when this is a repeat of a card counted under an earlier or later set
+  alsoIn: string[] // other sets it was printed in; empty means unique to this one
 }
 
 /**
- * Repeatedly take the set holding the most cards not yet covered (greedy set cover).
- * Ties go to the cheaper set, then the newer one.
+ * Pick enough sets to cover every card (greedy set cover, cheaper then newer on ties),
+ * then list under each one every card it holds. No set is a card's "main" one.
  */
 export function bestSets(names: string[], prints: Prints, includeSpecial: boolean) {
   // Per card: the cheapest printing in each set.
@@ -97,20 +96,17 @@ export function bestSets(names: string[], prints: Prints, includeSpecial: boolea
     groups.push({
       set,
       setName: best.print.setName,
-      cards: best.names
-        .map(name => entry(name, set)),
+      cards: [],
     })
     best.names.forEach(n => left.delete(n))
   }
-  // Repeat each card under the other sets on the route, so it can be picked up from any of them.
-  const homes = groups.flatMap(g => g.cards.map(c => ({ name: c.name, home: g.set })))
   for (const g of groups) {
-    for (const { name, home } of homes) {
-      if (home !== g.set && options.get(name)!.has(g.set)) g.cards.push({ ...entry(name, g.set), home })
-    }
-    g.cards.sort((a, b) => a.print.cn.localeCompare(b.print.cn, undefined, { numeric: true }))
+    g.cards = names
+      .filter(n => options.get(n)!.has(g.set))
+      .map(n => entry(n, g.set))
+      .sort((a, b) => a.print.cn.localeCompare(b.print.cn, undefined, { numeric: true }))
   }
-  // Fullest set first, counting repeats. Sets that tie keep their route order.
+  // Fullest set first. Sets that tie keep the order they were picked in.
   groups.sort((a, b) => b.cards.length - a.cards.length)
   return { groups, missing: names.filter(n => !options.get(n)!.size) }
 }

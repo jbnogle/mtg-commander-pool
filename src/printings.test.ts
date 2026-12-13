@@ -21,9 +21,10 @@ describe('best sets', () => {
     expect(groups[0].cards[1].print.price).toBe(2)
     expect(groups[0].cards[0].alsoIn).toEqual(['x'])
   })
-  it('repeats a card under other sets on the route', () => {
+  it('lists a card under every shown set that has it', () => {
     const r = bestSets(['a', 'b', 'c', 'd'], data({ a: [p('big'), p('y')], b: [p('big')], c: [p('big')], d: [p('y')] }), false)
-    expect(r.groups[1].cards.map(c => [c.name, c.home])).toEqual(expect.arrayContaining([['a', 'big'], ['d', undefined]]))
+    expect(r.groups.map(g => g.cards.map(c => [c.name, c.alsoIn.length]))).toEqual(
+      [[['a', 1], ['b', 0], ['c', 0]], [['a', 1], ['d', 0]]])
   })
   it('orders sets by every needed card they hold', () => {
     const r = bestSets(['a', 'b', 'c', 'd', 'e', 'f'], data({
