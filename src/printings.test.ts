@@ -33,6 +33,12 @@ describe('best sets', () => {
     }), false)
     expect(r.groups.map(g => g.set)).toEqual(['big', 'two', 'small'])
   })
+  it('only adds sets when special printings are included', () => {
+    const d = data({ a: [p('one'), p('plst', 1, true)], b: [p('two'), p('plst', 1, true)] })
+    const sets = (special: boolean) => bestSets(['a', 'b'], d, special).groups.map(g => g.set).sort()
+    expect(sets(false)).toEqual(['one', 'two'])
+    expect(sets(true)).toEqual(['one', 'plst', 'two'])
+  })
   it('keeps special-only cards and reports unknown ones', () => {
     expect(groups.flatMap(g => g.cards.map(c => c.name))).toContain('e')
     expect(missing).toEqual(['g'])

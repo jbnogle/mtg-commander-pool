@@ -58,19 +58,26 @@ export interface SetCard {
 /**
  * Pick enough sets to cover every card (greedy set cover, cheaper then newer on ties),
  * then list under each one every card it holds. No set is a card's "main" one.
+ * Including special printings only ever adds sets: the regular ones are picked without them.
  */
 export function bestSets(names: string[], prints: Prints, includeSpecial: boolean) {
   // Per card: the cheapest printing in each set.
-  const options = new Map<string, Map<string, Print>>()
-  for (const name of names) {
-    let list = prints[key(name)]?.list ?? []
-    if (!includeSpecial && list.some(p => !p.special)) list = list.filter(p => !p.special)
+  const cheapestBySet = (list: Print[]) => {
     const sets = new Map<string, Print>()
     for (const p of list) {
       const old = sets.get(p.set)
       if (!old || (p.price ?? Infinity) < (old.price ?? Infinity)) sets.set(p.set, p)
     }
-    options.set(name, sets)
+    return sets
+  }
+  const regular = new Map<string, Map<string, Print>>()
+  const options = new Map<string, Map<string, Print>>()
+  for (const name of names) {
+    const all = prints[key(name)]?.list ?? []
+    // A card that only has special printings keeps them either way.
+    const plain = all.some(p => !p.special) ? all.filter(p => !p.special) : all
+    regular.set(name, cheapestBySet(plain))
+    options.set(name, cheapestBySet(includeSpecial ? all : plain))
   }
 
   const entry = (name: string, set: string): SetCard => ({
@@ -79,12 +86,12 @@ export function bestSets(names: string[], prints: Prints, includeSpecial: boolea
     alsoIn: [...options.get(name)!.keys()].filter(s => s !== set),
   })
 
-  const left = new Set(names.filter(n => options.get(n)!.size))
+  const left = new Set(names.filter(n => regular.get(n)!.size))
   const groups: SetGroup[] = []
   while (left.size) {
     const tally = new Map<string, { names: string[]; cost: number; print: Print }>()
     for (const name of left) {
-      for (const [set, print] of options.get(name)!) {
+      for (const [set, print] of regular.get(name)!) {
         const t = tally.get(set) ?? { names: [], cost: 0, print }
         t.names.push(name)
         t.cost += print.price ?? 1000
@@ -99,6 +106,17 @@ export function bestSets(names: string[], prints: Prints, includeSpecial: boolea
       cards: [],
     })
     best.names.forEach(n => left.delete(n))
+  }
+  if (includeSpecial) {
+    const picked = new Set(groups.map(g => g.set))
+    for (const name of names) {
+      for (const [set, print] of options.get(name)!) {
+        if (print.special && !picked.has(set)) {
+          picked.add(set)
+          groups.push({ set, setName: print.setName, cards: [] })
+        }
+      }
+    }
   }
   for (const g of groups) {
     g.cards = names
