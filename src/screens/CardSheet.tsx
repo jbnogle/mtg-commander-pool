@@ -1,3 +1,4 @@
+import { colorStyle } from './colors'
 import { useState } from 'react'
 import { Ctx } from '../App'
 import {
@@ -121,7 +122,7 @@ function Replacements({ ctx, deckId, name }: { ctx: Ctx; deckId: string; name: s
       <strong>{from.name} is now one short.</strong>
       {options.length ? <p>Owned cards in the same category:</p> : <p className="muted">No spare card in the same category.</p>}
       {options.map(o => (
-        <button className="line" key={o.name} onClick={() => ctx.update(putInDeck(ctx.state, deckId, o.name))}>
+        <button className="line" style={colorStyle(ctx.cache[printKey(o.name, o.set, o.cn)]?.colors)} key={o.name} onClick={() => ctx.update(putInDeck(ctx.state, deckId, o.name))}>
           <span>{o.name}</span><em>Put in</em>
         </button>
       ))}

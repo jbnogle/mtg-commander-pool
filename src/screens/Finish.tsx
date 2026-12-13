@@ -1,3 +1,4 @@
+import { colorStyle } from './colors'
 import { Fragment, useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { plan } from '../finish'
@@ -30,7 +31,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
     update({ ...state, decks: state.decks.map(d => (d.id === deck.id ? { ...d, ...change } : d)) })
 
   const line = (x: (typeof p.picks)[number]) => (
-    <div className="line" key={key(x.card.name) + x.owned}>
+    <div className="line" style={colorStyle(info(x.card)?.colors)} key={key(x.card.name) + x.owned}>
       <button className="peek" onClick={() => setOpen(x.card.name)}>
         <span>{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{group === 'set' && !x.owned && collectorNumber(x.card, info(x.card)) ? `#${collectorNumber(x.card, info(x.card))} · ` : ''}{x.card.category}</i></span>
         <small>{x.owned ? 'Owned' : money(x.price)}</small>
@@ -83,7 +84,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         </div>
       )}
       {group === 'best' && buy.length > 0 && (
-        <BestSets items={buy.map(x => ({ name: x.card.name, qty: x.qty }))}
+        <BestSets items={buy.map(x => ({ name: x.card.name, qty: x.qty, colors: info(x.card)?.colors }))}
           onGot={name => update(gotCopy(state, deck.id, name))} />
       )}
       {group !== 'best' && sorted.map((x, i) => (

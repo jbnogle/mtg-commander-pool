@@ -1,3 +1,4 @@
+import { colorStyle } from './colors'
 import { Fragment, useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { buyList, forDeck, gotCopy, key, findCard } from '../model'
@@ -69,11 +70,11 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         <button className={sort === 'best' ? 'on' : ''} onClick={() => setSort('best')}>Best sets</button>
         {lines.length > 0 && <button onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>}
       </div>
-      {sort === 'best' && lines.length > 0 && <BestSets items={lines} onGot={got} />}
+      {sort === 'best' && lines.length > 0 && <BestSets items={lines.map(l => ({ ...l, colors: info(l)?.colors }))} onGot={got} />}
       {sort !== 'best' && lines.map((l, i) => (
         <Fragment key={key(l.name)}>
           {sort === 'set' && (i === 0 || setOf(l) !== setOf(lines[i - 1])) && <h3>{setOf(l)}</h3>}
-        <div className="line">
+        <div className="line" style={colorStyle(info(l)?.colors)}>
           <button className="peek" onClick={() => setOpen(l.name)}>
             <span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{sort === 'set' && cnOf(l) ? `#${cnOf(l)} · ` : ''}{l.decks.join(', ')}</i></span>
             <small>{money(l.price)}</small>

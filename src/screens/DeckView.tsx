@@ -1,3 +1,4 @@
+import { colorStyle } from './colors'
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, holders, key, poolCount, status } from '../model'
@@ -58,7 +59,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
                 : st === 'elsewhere' ? `In: ${holders(state, c.name, deck.id)[0].name}`
                 : 'Need'
               return (
-                <button className="line" key={key(c.name)} onClick={() => setOpen(c.name)}>
+                <button className="line" style={colorStyle(cache[printKey(c.name, c.set, c.cn)]?.colors)} key={key(c.name)} onClick={() => setOpen(c.name)}>
                   <span>{c.qty > 1 ? `${c.qty}× ` : ''}{c.name}</span>
                   <small>{money(cache[printKey(c.name, c.set, c.cn)]?.price)}</small>
                   <em className={c.inDeck >= c.qty ? 'deck' : st}>{label}</em>
@@ -144,7 +145,7 @@ function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
             const inPool = findCard(deck, r.name)?.qty ?? 0
             const added = inPool >= copyLimit(r.name)
             return (
-              <button className="line" key={r.set + r.cn} disabled={added} onClick={() => add(r)}>
+              <button className="line" style={colorStyle(r.colors)} key={r.set + r.cn} disabled={added} onClick={() => add(r)}>
                 <span>{r.name}</span><small>{money(r.price)}</small><em>{added ? 'In pool' : inPool ? 'Add another' : 'Add'}</em>
               </button>
             )

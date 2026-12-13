@@ -1,3 +1,4 @@
+import { colorStyle } from './colors'
 import { useState } from 'react'
 import { Ctx } from '../App'
 import { importDeck, parseExport } from '../importer'
@@ -105,7 +106,7 @@ function NewDeck({ ctx, close }: { ctx: Ctx; close: () => void }) {
       {error && <p className="warn">{error}</p>}
       {results && !results.length && <p className="muted">No commanders match.</p>}
       {results?.map(r => (
-        <button className="line" key={r.set + r.cn} onClick={() => pick(r)}>
+        <button className="line" style={colorStyle(r.colors)} key={r.set + r.cn} onClick={() => pick(r)}>
           <span>{r.name}</span><small>{r.typeLine}</small>
         </button>
       ))}

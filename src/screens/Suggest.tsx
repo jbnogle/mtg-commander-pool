@@ -1,3 +1,4 @@
+import { colorStyle } from './colors'
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { Deck, addToPool, findCard, freeCopies } from '../model'
@@ -87,7 +88,7 @@ export function Suggest({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
               <section key={b}>
                 <h3>Mana value {b}</h3>
                 {all.slice(0, n).map(s => (
-                  <div className="line" key={s.info.name}>
+                  <div className="line" style={colorStyle(s.info.colors)} key={s.info.name}>
                     <button className="peek" onClick={() => setOpen(s)}>
                       <span>{s.info.name}<i>{s.reasons.join(' · ')}</i></span>
                       <small>{freeCopies(state, s.info.name) > 0 ? 'Owned' : money(s.info.price)}</small>

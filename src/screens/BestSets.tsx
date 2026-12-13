@@ -1,10 +1,11 @@
+import { colorStyle } from './colors'
 import { useEffect, useState } from 'react'
 import { Print, Prints, bestSets, fetchPrints, loadPrints } from '../printings'
 import { key } from '../model'
 import { money } from './DeckView'
 import { Preview } from './Preview'
 
-interface Props { items: { name: string; qty: number }[]; onGot: (name: string) => void }
+interface Props { items: { name: string; qty: number; colors?: string[] }[]; onGot: (name: string) => void }
 
 export function BestSets({ items, onGot }: Props) {
   const [prints, setPrints] = useState<Prints>(loadPrints)
@@ -44,7 +45,7 @@ export function BestSets({ items, onGot }: Props) {
         <section key={g.set}>
           <h4>{g.setName} ({g.set.toUpperCase()}) · {g.cards.length} {g.cards.length === 1 ? 'card' : 'cards'}</h4>
           {g.cards.map(c => (
-            <div className="line" key={key(c.name)}>
+            <div className="line" style={colorStyle(items.find(i => i.name === c.name)?.colors)} key={key(c.name)}>
               <button className="peek" onClick={() => setOpen(c)}>
                 <span>
                   {qty(c.name) > 1 ? `${qty(c.name)}× ` : ''}{c.name}
