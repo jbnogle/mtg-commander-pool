@@ -3,10 +3,14 @@ import { Ctx } from '../App'
 import { reviewCategories } from '../categorize'
 import { Deck, updateCard } from '../model'
 import { printKey } from '../scryfall'
+import { Preview } from './Preview'
 
 /** Categories that look wrong, to fix after checking. */
 export function CategorySheet({ ctx, deck, close }: { ctx: Ctx; deck: Deck; close: (note?: string) => void }) {
-  const changes = reviewCategories(deck, c => ctx.cache[printKey(c.name, c.set, c.cn)])
+  const infoOf = (c: { name: string; set?: string; cn?: string }) => ctx.cache[printKey(c.name, c.set, c.cn)]
+  const changes = reviewCategories(deck, infoOf)
+  const [peek, setPeek] = useState('')
+  const shown = deck.cards.find(c => c.name === peek)
   // Guesses the app made itself start ticked; categories you or Archidekt chose don't.
   const [ticked, setTicked] = useState<Record<string, boolean>>({})
   const on = (name: string, borrowed: boolean) => ticked[name] ?? borrowed
@@ -18,6 +22,7 @@ export function CategorySheet({ ctx, deck, close }: { ctx: Ctx; deck: Deck; clos
   }
 
   return (
+    <>
     <div className="backdrop" onClick={() => close()}>
       <div className="sheet" role="dialog" aria-label="Check categories" onClick={e => e.stopPropagation()}>
         <button className="x" onClick={() => close()} aria-label="Close">✕</button>
@@ -30,10 +35,14 @@ export function CategorySheet({ ctx, deck, close }: { ctx: Ctx; deck: Deck; clos
               {picked.length < changes.length ? 'Tick all' : 'Untick all'}
             </button>
             {changes.map(c => (
-              <label className="check" key={c.name}>
-                <input type="checkbox" checked={on(c.name, c.borrowed)} onChange={e => setTicked({ ...ticked, [c.name]: e.target.checked })} />
-                <span>{c.name} <small>{c.from} → {c.to}</small></span>
-              </label>
+              <div className="change" key={c.name}>
+                <input type="checkbox" aria-label={`Move ${c.name}`} checked={on(c.name, c.borrowed)}
+                  onChange={e => setTicked({ ...ticked, [c.name]: e.target.checked })} />
+                <div>
+                  <button className="name" onClick={() => setPeek(c.name)}>{c.name}</button>
+                  <small>{c.from} → {c.to}</small>
+                </div>
+              </div>
             ))}
           </>
         )}
@@ -43,5 +52,7 @@ export function CategorySheet({ ctx, deck, close }: { ctx: Ctx; deck: Deck; clos
         </div>
       </div>
     </div>
+    {shown && <Preview name={shown.name} info={infoOf(shown)} close={() => setPeek('')} />}
+    </>
   )
 }
