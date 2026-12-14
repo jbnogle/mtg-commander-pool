@@ -1,3 +1,4 @@
+import { SearchInput } from './SearchInput'
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { guessCategory } from '../fill'
@@ -78,9 +79,8 @@ export function Collection({ ctx }: { ctx: Ctx }) {
       </div>
       {picked.length > 0 && <p className="muted">Showing {shown.length} of {all.length} different cards.</p>}
       <div className="filter">
-        <input type="search" aria-label="Filter your collection" placeholder="⌕ Filter by name or type"
-          value={query} onChange={e => setQuery(e.target.value)} />
-        {query && <button onClick={() => setQuery('')}>Clear</button>}
+        <SearchInput type="search" aria-label="Filter your collection" placeholder="⌕ Filter by name or type"
+          value={query} onChange={setQuery} />
       </div>
       {shown.map(c => {
         const inDecks = state.decks.filter(d => (findCard(d, c.name)?.inDeck ?? 0) > 0)

@@ -1,3 +1,4 @@
+import { SearchInput } from './SearchInput'
 import { colorStyle } from './colors'
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
@@ -66,9 +67,8 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       </div>
       {note && <p className="muted" role="status">{note}</p>}
       <div className="filter">
-        <input type="search" aria-label="Filter the cards below" placeholder="⌕ Filter the cards below by name or type"
-          value={query} onChange={e => setQuery(e.target.value)} />
-        {query && <button onClick={() => setQuery('')}>Clear</button>}
+        <SearchInput type="search" aria-label="Filter the cards below" placeholder="⌕ Filter the cards below by name or type"
+          value={query} onChange={setQuery} />
       </div>
       {categories.map(cat => {
         const all = listed.filter(c => c.category === cat)

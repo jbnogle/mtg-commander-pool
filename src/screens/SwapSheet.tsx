@@ -4,6 +4,7 @@ import { mainType } from '../fill'
 import { DECK_SIZE, DeckCard, Incoming, addOwned, findDeck, isCommander, key, shelve, swapIn } from '../model'
 import { printKey } from '../scryfall'
 import { colorStyle } from './colors'
+import { SearchInput } from './SearchInput'
 
 /** A card for a full deck: choose what comes out. */
 export function SwapSheet({ ctx, deckId, incoming, close }: { ctx: Ctx; deckId: string; incoming: Incoming; close: () => void }) {
@@ -40,8 +41,8 @@ export function SwapSheet({ ctx, deckId, incoming, close }: { ctx: Ctx; deckId: 
           </button>
         )}
         <div className="filter">
-          <input type="search" aria-label="Filter cards to take out" placeholder="⌕ Find a card to take out"
-            value={query} onChange={e => setQuery(e.target.value)} />
+          <SearchInput type="search" aria-label="Filter cards to take out" placeholder="⌕ Find a card to take out"
+            value={query} onChange={setQuery} />
         </div>
         {similar.length > 0 && <h3>Similar cards</h3>}
         {similar.map(row)}

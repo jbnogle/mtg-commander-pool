@@ -1,4 +1,5 @@
 import { colorStyle } from './colors'
+import { SearchInput } from './SearchInput'
 import { useState } from 'react'
 import { Ctx } from '../App'
 import { importDeck, parseExport } from '../importer'
@@ -100,7 +101,8 @@ function NewDeck({ ctx, close }: { ctx: Ctx; close: () => void }) {
     <section>
       <h2>Choose a commander</h2>
       <form className="row" onSubmit={e => { e.preventDefault(); if (text.trim()) void search() }}>
-        <input placeholder="Commander name" value={text} onChange={e => setText(e.target.value)} />
+        <SearchInput aria-label="Commander name" placeholder="Commander name" value={text}
+          onChange={value => { setText(value); if (!value) { setResults(null); setError('') } }} />
         <button className="primary">Search</button>
       </form>
       {error && <p className="warn">{error}</p>}

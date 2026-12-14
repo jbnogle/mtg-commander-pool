@@ -5,6 +5,7 @@ import { Info, exactMatch, printKey, searchCards } from '../scryfall'
 import { colorStyle } from './colors'
 import { money } from './DeckView'
 import { Preview } from './Preview'
+import { SearchInput } from './SearchInput'
 
 export interface Added { next: State; note: string; undo: (s: State) => State }
 
@@ -74,8 +75,8 @@ export function CardSearch({ ctx, heading, label, placeholder, colors, categorie
     <div className="add">
       <h2>{heading}</h2>
       <form className="row" onSubmit={e => { e.preventDefault(); if (text.trim()) void search() }}>
-        <input aria-label={label} placeholder={placeholder} value={text}
-          onChange={e => { setText(e.target.value); setAdded(null) }} />
+        <SearchInput aria-label={label} placeholder={placeholder} value={text}
+          onChange={value => { setText(value); setAdded(null); if (!value) { setResults(null); setError('') } }} />
         <button className="primary">Search</button>
       </form>
       {error && <p className="warn">{error}</p>}

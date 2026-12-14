@@ -60,7 +60,10 @@ em.need { color: var(--bad); }
 .line b { font-size: .7rem; font-weight: 600; text-transform: uppercase; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: .7; }
 .filter { display: flex; gap: 8px; margin: 4px 0; }
 .filter input { border-radius: 22px; background: transparent; border-style: dashed; }
-.filter input::-webkit-search-cancel-button { display: none; }
+input[type=search]::-webkit-search-cancel-button { display: none; }
+.searchbox { position: relative; display: block; flex: 1; min-width: 0; }
+.searchbox input { padding-right: 44px; }
+.searchbox button { position: absolute; top: 0; right: 0; bottom: 0; width: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
 .side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; }
 .line .mana { display: flex; flex: none; gap: 2px; align-items: center; }
 .mana img { width: 16px; height: 16px; }
