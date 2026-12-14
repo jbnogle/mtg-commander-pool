@@ -1,7 +1,7 @@
 import { colorStyle } from './colors'
 import { Fragment, useEffect, useState } from 'react'
 import { Ctx } from '../App'
-import { buyList, forDeck, gotCopy, key, findCard } from '../model'
+import { buyList, forDeck, key, findCard } from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
@@ -40,7 +40,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
       const c = findCard(d, name)
       return c && c.inDeck < c.qty
     })!
-    ctx.update(gotCopy(state, deck.id, name))
+    ctx.acquire(deck.id, name)
   }
 
   const copy = async () => {

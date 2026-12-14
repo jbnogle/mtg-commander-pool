@@ -2,8 +2,10 @@
 
 A phone-friendly Magic: The Gathering Commander deck builder that tracks what you own.
 
-- Each deck has an uncapped **pool** of candidates and a physical **deck** of up to 100.
-- One shared collection: a card sitting in another deck is flagged, and can be moved.
+- Your **collection** is everything you own.
+- Each **deck** (up to 100) is built from the collection, and has its own uncapped **wishlist**.
+- Fill open spots with similar cards you already own.
+- A card sitting in another deck is flagged, and can be moved.
 - A buy list with Scryfall prices.
 - Import from an Archidekt text export. Cards tagged `Have` are marked owned.
 

@@ -1,12 +1,18 @@
-// Pure data model: decks, pools and one shared collection. No UI or network here.
+// Pure data model. No UI or network here.
+// You own a collection. Each deck is built from it, and has a wishlist: a deck entry's
+// `inDeck` copies are in the deck, and the rest of its `qty` is on the wishlist.
 export interface DeckCard {
   name: string
-  qty: number // copies wanted in the pool
+  qty: number // copies in the deck plus copies on the wishlist
   inDeck: number // copies physically in this deck
   set?: string
   cn?: string
   category: string
+  borrowed?: boolean // filled in from the collection rather than picked for this deck
+  extra?: number // basic lands added as fillers on top of the ones picked
 }
+
+export interface Owned { name: string; set?: string; cn?: string; category?: string }
 
 export interface Deck {
   id: string
@@ -23,10 +29,13 @@ export interface State {
   owned: Record<string, number> // key(name) -> physical copies
   basicsOwned: boolean
   haveTokens?: string[] // tokens owned, shared by all decks
+  version?: number
+  collection?: Record<string, Owned> // key(name) -> what to show for an owned card
+  wantedFor?: Record<string, string[]> // key(name) -> decks that wanted it, though it isn't in them
 }
 
 export const DECK_SIZE = 100
-export const emptyState = (): State => ({ decks: [], owned: {}, basicsOwned: true })
+export const emptyState = (): State => ({ decks: [], owned: {}, basicsOwned: true, version: 2 })
 
 export const key = (name: string) => name.split(' // ')[0].trim().toLowerCase()
 export const isBasic = (name: string) =>
@@ -48,7 +57,7 @@ export const findDeck = (s: State, id: string) => s.decks.find(d => d.id === id)
 export const findCard = (d: Deck, name: string) => d.cards.find(c => key(c.name) === key(name))
 
 export const deckCount = (d: Deck) => d.cards.reduce((n, c) => n + c.inDeck, 0)
-export const poolCount = (d: Deck) => d.cards.reduce((n, c) => n + c.qty, 0)
+export const wishlistCount = (d: Deck) => d.cards.reduce((n, c) => n + c.qty - c.inDeck, 0)
 
 const unlimited = (s: State, name: string) => s.basicsOwned && isBasic(name)
 
@@ -83,23 +92,69 @@ function change(s: State, fn: (draft: State) => void): State {
 }
 
 const room = (d: Deck) => Math.max(0, DECK_SIZE - deckCount(d))
+export const isCommander = (d: Deck, name: string) => key(d.commander) === key(name)
 
-/** Move free copies of a card into the deck, as far as room allows. */
+function remember(n: State, card: Owned) {
+  const k = key(card.name)
+  const category = n.collection?.[k]?.category ?? (card.category === 'Commander' ? undefined : card.category)
+  n.collection = { ...n.collection, [k]: { name: card.name, set: card.set, cn: card.cn, category } }
+}
+
+function setWanted(n: State, name: string, deckId: string, wanted: boolean) {
+  const k = key(name)
+  const ids = (n.wantedFor?.[k] ?? []).filter(id => id !== deckId)
+  if (wanted) ids.push(deckId)
+  n.wantedFor = { ...n.wantedFor, [k]: ids }
+  if (!ids.length) delete n.wantedFor[k]
+}
+
+/** Forget an entry with no copies left anywhere. The commander's entry always stays. */
+function prune(d: Deck) {
+  d.cards = d.cards.filter(c => c.qty > 0 || isCommander(d, c.name))
+}
+
+function place(n: State, d: Deck, c: DeckCard, most = Infinity) {
+  const add = Math.max(0, Math.min(c.qty - c.inDeck, freeCopies(n, c.name), room(d), most))
+  c.inDeck += add
+  if (add) setWanted(n, c.name, d.id, false)
+}
+
+/** Move free copies of a card from the wishlist into the deck, as far as room allows. */
 export const putInDeck = (s: State, deckId: string, name: string) =>
   change(s, n => {
     const d = findDeck(n, deckId)
     const c = findCard(d, name)
-    if (!c) return
-    c.inDeck += Math.max(0, Math.min(c.qty - c.inDeck, freeCopies(n, name), room(d)))
+    if (c) place(n, d, c)
   })
 
-export const takeOut = (s: State, deckId: string, name: string) =>
+/** Take one copy out of a deck. It goes to the collection, not back on the wishlist. */
+export const release = (s: State, deckId: string, name: string) =>
   change(s, n => {
-    const c = findCard(findDeck(n, deckId), name)
-    if (c) c.inDeck = 0
+    const d = findDeck(n, deckId)
+    const c = findCard(d, name)
+    if (!c || !c.inDeck) return
+    c.inDeck -= 1
+    if (isCommander(d, name)) return
+    c.qty -= 1
+    if (c.extra) c.extra -= 1
+    remember(n, c)
+    if (!c.borrowed) setWanted(n, name, deckId, true)
+    prune(d)
   })
 
-/** One more copy into the deck, raising the pool quantity if the card allows it. */
+/** Drop one wishlist copy because it now sits in the collection. */
+export const shelve = (s: State, deckId: string, name: string) =>
+  change(s, n => {
+    const d = findDeck(n, deckId)
+    const c = findCard(d, name)
+    if (!c || c.qty <= c.inDeck || isCommander(d, name)) return
+    c.qty -= 1
+    remember(n, c)
+    setWanted(n, name, deckId, true)
+    prune(d)
+  })
+
+/** One more copy into the deck, raising the quantity if the card allows it. */
 export const addOne = (s: State, deckId: string, name: string) =>
   change(s, n => {
     const d = findDeck(n, deckId)
@@ -109,19 +164,44 @@ export const addOne = (s: State, deckId: string, name: string) =>
       if (c.qty >= copyLimit(name)) return
       c.qty += 1
     }
-    c.inDeck += 1
+    place(n, d, c, 1)
   })
 
-export const takeOne = (s: State, deckId: string, name: string) =>
+/** Put an owned card into a deck, whether or not it was on the wishlist. */
+export const addFromCollection = (s: State, deckId: string, card: Owned & { category: string }) =>
   change(s, n => {
-    const c = findCard(findDeck(n, deckId), name)
-    if (c && c.inDeck > 0) c.inDeck -= 1
+    const d = findDeck(n, deckId)
+    if (!freeCopies(n, card.name) || !room(d)) return
+    let c = findCard(d, card.name)
+    if (!c) {
+      const picked = n.wantedFor?.[key(card.name)]?.includes(deckId)
+      c = { name: card.name, set: card.set, cn: card.cn, category: card.category, qty: 1, inDeck: 0 }
+      if (!picked) c.borrowed = true
+      d.cards.push(c)
+    } else if (c.inDeck >= c.qty) {
+      if (c.qty >= copyLimit(card.name)) return
+      c.qty += 1
+      if (isBasic(c.name) && !c.borrowed) c.extra = (c.extra ?? 0) + 1
+    }
+    place(n, d, c, 1)
   })
+
+/** Record more (or, with a negative number, fewer) owned copies of a card not tied to a deck. */
+export const addOwned = (s: State, card: Owned, count = 1) => {
+  let next = change(s, n => {
+    remember(n, card)
+    if (count > 0) n.owned[key(card.name)] = (n.owned[key(card.name)] ?? 0) + count
+  })
+  for (let i = 0; i > count; i--) next = lostCopy(next, card.name)
+  return next
+}
 
 /** The user acquired a copy for this deck. */
 export function gotCopy(s: State, deckId: string, name: string): State {
   const next = change(s, n => {
     n.owned[key(name)] = (n.owned[key(name)] ?? 0) + 1
+    const c = findCard(findDeck(n, deckId), name)
+    if (c) remember(n, c)
   })
   return putInDeck(next, deckId, name)
 }
@@ -136,28 +216,69 @@ export const lostCopy = (s: State, name: string, preferDeck?: string) =>
       .filter(d => (findCard(d, name)?.inDeck ?? 0) > 0)
       .sort(a => (a.id === preferDeck ? -1 : 1))
     const used = users.reduce((t, d) => t + findCard(d, name)!.inDeck, 0)
-    if (used > n.owned[k] && users[0]) findCard(users[0], name)!.inDeck -= 1
-    if (!n.owned[k]) delete n.owned[k]
+    if (used > n.owned[k] && users[0]) {
+      const c = findCard(users[0], name)!
+      c.inDeck -= 1
+      if (c.borrowed) c.qty -= 1
+      prune(users[0])
+    }
+    if (!n.owned[k]) {
+      delete n.owned[k]
+      delete n.collection?.[k]
+    }
   })
 
 /** Physically move a copy from one deck to another. */
 export function moveCopy(s: State, fromId: string, toId: string, name: string): State {
   const next = change(s, n => {
-    const c = findCard(findDeck(n, fromId), name)
-    if (c && c.inDeck > 0) c.inDeck -= 1
+    const d = findDeck(n, fromId)
+    const c = findCard(d, name)
+    if (!c || !c.inDeck) return
+    c.inDeck -= 1
+    if (c.borrowed) c.qty -= 1
+    prune(d)
   })
   return putInDeck(next, toId, name)
 }
 
-/** Owned, unused cards in a deck's pool that could fill the hole left by `name`. */
-export function replacements(s: State, deckId: string, name: string): DeckCard[] {
-  const d = findDeck(s, deckId)
-  const category = findCard(d, name)?.category
-  return d.cards.filter(
-    c => c.category === category && key(c.name) !== key(name) && c.inDeck < c.qty &&
-      !isBasic(c.name) && freeCopies(s, c.name) > 0,
-  )
+export interface Incoming {
+  kind: 'got' | 'add' | 'move'
+  card: Owned & { category: string }
+  from?: string // deck a moved card comes out of
 }
+
+/** Swap a card into a full deck: the one pulled goes to the collection. */
+export function swapIn(s: State, deckId: string, incoming: Incoming, outName: string): State {
+  const { kind, card, from } = incoming
+  let next = kind === 'got' ? addOwned(s, card) : s
+  next = release(next, deckId, outName)
+  return kind === 'move' ? moveCopy(next, from!, deckId, card.name) : addFromCollection(next, deckId, card)
+}
+
+/** Take wishlist copies you already own off the wishlist. */
+export function shelveOwned(n: State, d: Deck, only?: Set<string>) {
+  for (const c of d.cards) {
+    if (only && !only.has(key(c.name))) continue
+    if (isCommander(d, c.name)) {
+      place(n, d, c)
+      continue
+    }
+    const spare = Math.min(c.qty - c.inDeck, freeCopies(n, c.name))
+    if (spare <= 0) continue
+    c.qty -= spare
+    remember(n, c)
+    setWanted(n, c.name, d.id, true)
+  }
+  prune(d)
+}
+
+/** Bring data from the pool design up to the collection-and-wishlist design. */
+export const migrate = (s: State): State =>
+  s.version === 2 ? s : change(s, n => {
+    for (const d of n.decks) for (const c of d.cards) if (n.owned[key(c.name)]) remember(n, c)
+    for (const d of n.decks) shelveOwned(n, d)
+    n.version = 2
+  })
 
 export const addToPool = (s: State, deckId: string, card: Omit<DeckCard, 'inDeck' | 'qty'>) =>
   change(s, n => {
@@ -173,11 +294,18 @@ export const updateCard = (s: State, deckId: string, name: string, patch: Partia
     if (!c) return
     Object.assign(c, patch)
     c.inDeck = Math.min(c.inDeck, c.qty)
+    if (patch.category) {
+      remember(n, c)
+      n.collection![key(name)].category = patch.category
+    }
   })
 
 export const removeFromPool = (s: State, deckId: string, name: string) =>
   change(s, n => {
     const d = findDeck(n, deckId)
+    const c = findCard(d, name)
+    if (c && n.owned[key(name)]) remember(n, c)
+    setWanted(n, name, deckId, false)
     d.cards = d.cards.filter(c => key(c.name) !== key(name))
     if (key(d.commander) === key(name)) d.commander = ''
   })

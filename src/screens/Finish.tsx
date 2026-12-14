@@ -2,7 +2,7 @@ import { colorStyle } from './colors'
 import { Fragment, useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { plan } from '../finish'
-import { DECK_SIZE, Deck, DeckCard, gotCopy, key } from '../model'
+import { DECK_SIZE, Deck, DeckCard, key } from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
@@ -36,7 +36,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         <span>{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{group === 'set' && !x.owned && collectorNumber(x.card, info(x.card)) ? `#${collectorNumber(x.card, info(x.card))} · ` : ''}{x.card.category}</i></span>
         <small>{x.owned ? 'Owned' : money(x.price)}</small>
       </button>
-      {!x.owned && <button onClick={() => update(gotCopy(state, deck.id, x.card.name))}>Got it</button>}
+      {!x.owned && <button onClick={() => ctx.acquire(deck.id, x.card.name)}>Got it</button>}
     </div>
   )
 
@@ -57,7 +57,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
       {unloaded > 0 && <p className="warn">Card data is missing for {unloaded} cards, so prices and creature counts are incomplete.</p>}
       {p.unpriced > 0 && <p className="muted">{p.unpriced} picks have no price and aren't in the total.</p>}
-      {p.empty > 0 && <p className="warn">Your pool is {p.empty} cards short of {DECK_SIZE}. Add more to the pool.</p>}
+      {p.empty > 0 && <p className="warn">Your deck and wishlist are {p.empty} cards short of {DECK_SIZE}. Add to the wishlist, or <a href={`#/deck/${deck.id}/fill`}>fill from your collection</a>.</p>}
       {p.overCreatures && <p className="warn">Needed {p.creatures} creatures to fill the deck, over your limit of {p.maxCreatures}.</p>}
       {p.overTarget.length > 0 && <p className="muted">Over target to reach {DECK_SIZE}: {p.overTarget.join(', ')}.</p>}
 
@@ -85,7 +85,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       )}
       {group === 'best' && buy.length > 0 && (
         <BestSets items={buy.map(x => ({ name: x.card.name, qty: x.qty, colors: info(x.card)?.colors }))}
-          onGot={name => update(gotCopy(state, deck.id, name))} />
+          onGot={name => ctx.acquire(deck.id, name)} />
       )}
       {group !== 'best' && sorted.map((x, i) => (
         <Fragment key={key(x.card.name)}>

@@ -2,7 +2,7 @@ import { colorStyle } from './colors'
 import { useState } from 'react'
 import { Ctx } from '../App'
 import { importDeck, parseExport } from '../importer'
-import { DECK_SIZE, deckCount, isBasic, key, poolCount, shortfall } from '../model'
+import { DECK_SIZE, deckCount, isBasic, key, shortfall, wishlistCount } from '../model'
 import { Info, printKey, searchCommanders } from '../scryfall'
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
@@ -18,7 +18,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
         return (
           <a className="tile" key={d.id} href={`#/deck/${d.id}`}>
             <strong>{d.name}</strong>
-            <span>Deck {deckCount(d)}/{DECK_SIZE} · Pool {poolCount(d)} · Short {need}</span>
+            <span>Deck {deckCount(d)}/{DECK_SIZE} · Wishlist {wishlistCount(d)} · To buy {need}</span>
             <progress max={DECK_SIZE} value={deckCount(d)} />
           </a>
         )

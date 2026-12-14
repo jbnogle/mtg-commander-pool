@@ -41,7 +41,7 @@ export function Tokens({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       <a href={`#/deck/${deck.id}`} className="back">‹ {deck.name}</a>
       <h1>Tokens</h1>
       <p className="counts"><strong>{list.filter(t => have.has(t.key)).length} of {list.length} owned</strong></p>
-      <p className="muted">Tokens don't count toward your deck or pool. One you mark as owned is owned for every deck.</p>
+      <p className="muted">Tokens don't count toward your deck. One you mark as owned is owned for every deck.</p>
       <label className="check">
         <input type="checkbox" checked={onlyInDeck} onChange={e => setOnlyInDeck(e.target.checked)} />
         <span>Only tokens for cards in the deck</span>

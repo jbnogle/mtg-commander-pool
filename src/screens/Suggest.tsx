@@ -68,7 +68,7 @@ export function Suggest({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         <p className="muted">{ctx.offline || (findCard(deck, deck.commander) ? 'Loading your commander…' : 'This deck has no commander, so there are no colors or themes to go on.')}</p>
       ) : (
         <>
-          <p className="muted">Themes found in your commander and pool. Tap to turn them on or off.</p>
+          <p className="muted">Themes found in your commander, deck and wishlist. Tap to turn them on or off.</p>
           <div className="chips wrap">
             {themes.map(t => (
               <button key={t.id} aria-pressed={chosen.includes(t.id)} className={chosen.includes(t.id) ? 'on' : ''} onClick={() => toggle(t.id)}>
@@ -76,7 +76,7 @@ export function Suggest({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
               </button>
             ))}
           </div>
-          {!themes.length && <p className="muted">No clear themes yet. Add more cards to the pool.</p>}
+          {!themes.length && <p className="muted">No clear themes yet. Add more cards to your deck or wishlist.</p>}
           {themes.length > 0 && !active.length && <p className="muted">Turn on a theme to see cards.</p>}
           {error && <p className="warn">{error} <button onClick={() => setAttempt(a => a + 1)}>Try again</button></p>}
           {loading && <p className="muted" role="status">Searching…</p>}

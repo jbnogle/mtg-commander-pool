@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { Ctx } from '../App'
-import { isState } from '../store'
+import { migrate } from '../model'
+import { OLD_BACKUP, isState } from '../store'
 
 export function Settings({ ctx }: { ctx: Ctx }) {
   const { state, update } = ctx
   const [message, setMessage] = useState('')
 
-  const exportFile = () => {
+  const before = localStorage.getItem(OLD_BACKUP)
+  const exportFile = (text = JSON.stringify(state), name = new Date().toISOString().slice(0, 10)) => {
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }))
-    a.download = `commander-pool-${new Date().toISOString().slice(0, 10)}.json`
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+    a.download = `commander-pool-${name}.json`
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
@@ -20,7 +22,7 @@ export function Settings({ ctx }: { ctx: Ctx }) {
       const next = JSON.parse(await file.text())
       if (!isState(next)) throw new Error()
       if (state.decks.length && !confirm(`Replace your ${state.decks.length} deck(s) with the ${next.decks.length} in this backup?`)) return
-      update(next)
+      update(migrate(next))
       setMessage('Backup restored.')
     } catch {
       setMessage("That file isn't a Commander Pool backup.")
@@ -32,7 +34,12 @@ export function Settings({ ctx }: { ctx: Ctx }) {
       <h1>Settings</h1>
       <h3>Backup</h3>
       <p className="muted">Your decks are saved only in this browser. Export a backup now and then, or to move them to another device.</p>
-      <button className="primary" onClick={exportFile}>Export backup</button>
+      <button className="primary" onClick={() => exportFile()}>Export backup</button>
+      {before && (
+        <p>
+          <button onClick={() => exportFile(before, 'before-redesign')}>Export the copy from before the redesign</button>
+        </p>
+      )}
       <label>Restore from a backup
         <input type="file" accept=".json,application/json" onChange={e => void restore(e.target.files?.[0])} />
       </label>

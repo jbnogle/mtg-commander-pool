@@ -1,6 +1,7 @@
-import { State, emptyState } from './model'
+import { State, emptyState, migrate } from './model'
 
 const KEY = 'mtg-commander-pool-v1'
+export const OLD_BACKUP = `${KEY}-before-redesign`
 
 export function isState(x: unknown): x is State {
   const s = x as State
@@ -13,7 +14,14 @@ export function load(): State {
   if (!raw) return emptyState()
   try {
     const s = JSON.parse(raw)
-    if (isState(s)) return s
+    if (isState(s)) {
+      if (s.version === 2) return s
+      // Keep the data exactly as it was before converting it.
+      if (!localStorage.getItem(OLD_BACKUP)) localStorage.setItem(OLD_BACKUP, raw)
+      const next = migrate(s)
+      save(next)
+      return next
+    }
   } catch {
     // fall through
   }

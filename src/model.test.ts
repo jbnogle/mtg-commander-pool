@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { importDeck, parseExport } from './importer'
-import { buyList, deckCount, emptyState, findCard, moveCopy, poolCount, replacements, status, gotCopy, lostCopy, addOne, shortfall, forDeck } from './model'
+import { buyList, deckCount, emptyState, findCard, moveCopy, wishlistCount, status, gotCopy, lostCopy, addOne, shortfall, forDeck,
+  State, addFromCollection, migrate, release, shelve, swapIn } from './model'
 
 const A = `1x Test Queen (abc) 1 [Commander{top}] ^Have,#37d67a^
 1x Sol Ring (trc) 499 [Ramp] ^Have,#37d67a^
@@ -28,7 +29,7 @@ describe('importer', () => {
   })
   it('puts owned cards and basics in the deck', () => {
     const a = load().decks[0]
-    expect([deckCount(a), poolCount(a)]).toEqual([24, 26])
+    expect([deckCount(a), wishlistCount(a)]).toEqual([24, 2])
   })
   it('never fills past 100', () => {
     const s = importDeck(emptyState(), 'x', 'X', parseExport('150x Forest (mdd) 301 [Land]').lines, false)
@@ -51,7 +52,6 @@ describe('shared collection', () => {
     const s = moveCopy(load(), 'a', 'b', 'Sol Ring')
     expect(findCard(s.decks[0], 'Sol Ring')!.inDeck).toBe(0)
     expect(findCard(s.decks[1], 'Sol Ring')!.inDeck).toBe(1)
-    expect(replacements(s, 'a', 'Sol Ring')).toEqual([])
   })
   it('records getting and losing a copy', () => {
     let s = gotCopy(load(), 'a', 'Three Visits')
@@ -91,5 +91,62 @@ describe('buy list by deck', () => {
     expect(forDeck(buyList(s, false), s.decks[0]).map(l => l.name)).toEqual(['Three Visits', 'Clock of Omens'])
     expect(forDeck(buyList(s, false), s.decks[1])).toEqual([])
     expect(forDeck(buyList(s, true), s.decks[1]).map(l => l.name)).toEqual(['Sol Ring'])
+  })
+})
+
+describe('collection, deck and wishlist', () => {
+  const card = (s: State, name: string) => findCard(s.decks[0], name)
+
+  it('moves a card taken out to the collection and remembers the deck', () => {
+    const s = release(load(), 'a', 'Cultivate')
+    expect(card(s, 'Cultivate')).toBeUndefined()
+    expect([s.owned.cultivate, s.wantedFor!.cultivate]).toEqual([1, ['a']])
+  })
+  it('keeps a lost card on the wishlist', () => {
+    const s = lostCopy(load(), 'Cultivate', 'a')
+    expect(card(s, 'Cultivate')).toMatchObject({ qty: 1, inDeck: 0 })
+  })
+  it('marks a filler as borrowed and a returning pick as not', () => {
+    let s = release(load(), 'a', 'Cultivate')
+    s = addFromCollection(s, 'a', { name: 'Cultivate', category: 'Ramp' })
+    expect(card(s, 'Cultivate')!.borrowed).toBeUndefined()
+    s = addFromCollection(release(load(), 'a', 'Sol Ring'), 'b', { name: 'Sol Ring', category: 'Ramp' })
+    expect(findCard(s.decks[1], 'Sol Ring')).toMatchObject({ inDeck: 1 })
+  })
+  it('swaps a new card into a full deck', () => {
+    let s = importDeck(emptyState(), 'f', 'F', parseExport('100x Forest (mdd) 1 [Land]\n1x Sol Ring (trc) 1 [Ramp]').lines, false)
+    s = swapIn(s, 'f', { kind: 'got', card: { name: 'Sol Ring', category: 'Ramp' } }, 'Forest')
+    expect([deckCount(s.decks[0]), card(s, 'Sol Ring')!.inDeck, card(s, 'Forest')!.qty]).toEqual([100, 1, 99])
+  })
+  it('can take an acquired card off the wishlist without placing it', () => {
+    const s = shelve(load(), 'a', 'Three Visits')
+    expect(card(s, 'Three Visits')).toBeUndefined()
+    expect(s.wantedFor!['three visits']).toEqual(['a'])
+  })
+})
+
+describe('converting old data', () => {
+  const old: State = {
+    basicsOwned: true,
+    owned: { boss: 1, 'sol ring': 1, spare: 1 },
+    decks: [
+      { id: 'a', name: 'A', commander: 'Boss', cards: [
+        { name: 'Boss', qty: 1, inDeck: 1, category: 'Commander' },
+        { name: 'Sol Ring', qty: 1, inDeck: 1, category: 'Ramp' },
+        { name: 'Spare', qty: 1, inDeck: 0, category: 'Draw' },
+        { name: 'Wanted', qty: 1, inDeck: 0, category: 'Draw' }] },
+      { id: 'b', name: 'B', commander: '', cards: [{ name: 'Sol Ring', qty: 1, inDeck: 0, category: 'Ramp' }] },
+    ],
+  }
+  const s = migrate(old)
+  it('moves owned but unused cards to the collection', () => {
+    expect(s.decks[0].cards.map(c => c.name)).toEqual(['Boss', 'Sol Ring', 'Wanted'])
+    expect(s.wantedFor).toEqual({ spare: ['a'] })
+    expect(s.collection!.spare.name).toBe('Spare')
+  })
+  it('keeps cards held by another deck on the wishlist and loses nothing owned', () => {
+    expect(s.decks[1].cards).toHaveLength(1)
+    expect(s.owned).toEqual(old.owned)
+    expect(migrate(s)).toBe(s)
   })
 })

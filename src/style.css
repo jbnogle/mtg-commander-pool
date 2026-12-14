@@ -81,3 +81,10 @@ summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
 nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 1; }
 nav a { flex: 1; text-align: center; padding: 16px 0; text-decoration: none; color: var(--muted); }
 nav a.on { color: var(--accent); font-weight: 600; }
+
+.line span em { display: block; max-width: none; text-align: left; background: none; padding: 0; }
+.line button.act { flex: none; min-width: 72px; }
+.tabs { display: flex; margin: 16px 0 8px; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--muted); font-weight: 600; }
+.tabs button[aria-selected=true] { color: var(--accent); border-bottom-color: var(--accent); }
+.sheet .line img { width: auto; margin: 0; }

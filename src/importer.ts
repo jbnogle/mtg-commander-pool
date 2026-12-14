@@ -1,6 +1,6 @@
 // Reads an Archidekt text export, e.g.
 // 1x Sol Ring (trc) 499 *F* [Ramp,Artifact{noDeck}] ^Have,#37d67a^
-import { DECK_SIZE, Deck, DeckCard, State, findCard, freeCopies, isBasic, key } from './model'
+import { DECK_SIZE, Deck, DeckCard, State, findCard, freeCopies, isBasic, key, shelveOwned } from './model'
 
 export interface Line {
   name: string
@@ -75,5 +75,13 @@ export function importDeck(s: State, id: string, name: string, lines: Line[], se
   deck.cards.filter(c => key(c.name) === key(deck.commander)).forEach(place)
   deck.cards.filter(c => have.has(key(c.name))).forEach(place)
   if (next.basicsOwned) deck.cards.filter(c => isBasic(c.name)).forEach(place)
+
+  for (const c of deck.cards) {
+    if (next.owned[key(c.name)]) {
+      next.collection = { ...next.collection, [key(c.name)]: { name: c.name, set: c.set, cn: c.cn } }
+    }
+  }
+  // Have cards that didn't fit go to the collection rather than the wishlist.
+  shelveOwned(next, deck, new Set(have.keys()))
   return next
 }
