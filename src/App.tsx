@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { DECK_SIZE, Incoming, State, addFromCollection, deckCount, findCard, findDeck, gotCopy, moveCopy } from './model'
-import { Cache, Ref, fetchCards, loadCache, saveCache } from './scryfall'
+import { DECK_SIZE, Deck, Incoming, Owned, State, addFromCollection, addOwned, deckCount, findCard, findDeck, gotCopy, moveCopy } from './model'
+import { Cache, Ref, fetchCards, loadCache, printKey, saveCache } from './scryfall'
+import { Fit, colorFit } from './legal'
 import { load, save } from './store'
 import { Home } from './screens/Home'
 import { DeckView } from './screens/DeckView'
@@ -23,6 +24,7 @@ export interface Ctx {
   offline: string
   acquire: (deckId: string, name: string) => void // a new copy, for a card this deck wants
   place: (deckId: string, incoming: Incoming) => void // an owned card into a deck, swapping if full
+  fit: (deck: Deck, card: Owned) => Fit // whether the card's colors allow it in the deck
 }
 
 export function App() {
@@ -70,19 +72,27 @@ export function App() {
   }, [addInfo])
 
   const [swap, setSwap] = useState<{ deckId: string; incoming: Incoming } | null>(null)
+  const fit = (deck: Deck, card: Owned) => colorFit(deck, card, c => cache[printKey(c.name, c.set, c.cn)])
+  // Commanders are needed on every screen, to check colors.
+  const commanders = state.decks.flatMap(d => d.cards.filter(c => c.name === d.commander))
+  const commanderRefs = commanders.map(c => printKey(c.name, c.set, c.cn)).join()
+  useEffect(() => { void need(commanders) }, [commanderRefs, need]) // eslint-disable-line react-hooks/exhaustive-deps
   const full = (deckId: string) => deckCount(findDeck(state, deckId)) >= DECK_SIZE
   const acquire = (deckId: string, name: string) => {
     const card = findCard(findDeck(state, deckId), name)!
-    if (full(deckId) && card.inDeck < card.qty) setSwap({ deckId, incoming: { kind: 'got', card } })
+    // A card that can't go in is still recorded as owned.
+    if (fit(findDeck(state, deckId), card) !== 'ok') update(addOwned(state, card))
+    else if (full(deckId) && card.inDeck < card.qty) setSwap({ deckId, incoming: { kind: 'got', card } })
     else update(gotCopy(state, deckId, name))
   }
   const place = (deckId: string, incoming: Incoming) => {
+    if (fit(findDeck(state, deckId), incoming.card) !== 'ok') return
     if (full(deckId)) setSwap({ deckId, incoming })
     else if (incoming.kind === 'move') update(moveCopy(state, incoming.from!, deckId, incoming.card.name))
     else update(addFromCollection(state, deckId, incoming.card))
   }
 
-  const ctx: Ctx = { state, update, cache, addInfo, need, offline, acquire, place, go: h => { location.hash = h } }
+  const ctx: Ctx = { state, update, cache, addInfo, need, offline, acquire, place, fit, go: h => { location.hash = h } }
   const [, page, id, sub] = hash.split('/')
   const deck = page === 'deck' ? state.decks.find(d => d.id === id) : undefined
 

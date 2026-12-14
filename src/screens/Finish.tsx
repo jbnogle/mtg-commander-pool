@@ -17,7 +17,10 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   useEffect(() => { void need(deck.cards) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const info = (c: { name: string; set?: string; cn?: string }) => cache[printKey(c.name, c.set, c.cn)]
-  const p = plan(state, deck, c => ({
+  // Off-color wishlist cards can't finish the deck, so they're left out of the plan.
+  const offColor = deck.cards.filter(c => c.qty > c.inDeck && ctx.fit(deck, c) === 'off')
+  const usable = { ...deck, cards: deck.cards.map(c => (offColor.includes(c) ? { ...c, qty: c.inDeck } : c)) }
+  const p = plan(state, usable, c => ({
     price: info(c)?.price ?? null,
     creature: info(c)?.typeLine.split(' // ')[0].includes('Creature') ?? false,
   }))
@@ -56,6 +59,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       <p className="counts"><strong>Buy {buy.reduce((n, x) => n + x.qty, 0)} cards · {money(p.cost)}</strong></p>
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
       {unloaded > 0 && <p className="warn">Card data is missing for {unloaded} cards, so prices and creature counts are incomplete.</p>}
+      {offColor.length > 0 && <p className="muted">Left out, outside commander colors: {offColor.map(c => c.name).join(', ')}.</p>}
       {p.unpriced > 0 && <p className="muted">{p.unpriced} picks have no price and aren't in the total.</p>}
       {p.empty > 0 && <p className="warn">Your deck and wishlist are {p.empty} cards short of {DECK_SIZE}. Add to the wishlist, or <a href={`#/deck/${deck.id}/fill`}>fill from your collection</a>.</p>}
       {p.overCreatures && <p className="warn">Needed {p.creatures} creatures to fill the deck, over your limit of {p.maxCreatures}.</p>}

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, findDeck, freeCopies, holders, key, wishlistCount } from '../model'
 import { printKey } from '../scryfall'
+import { OFF_COLOR } from '../legal'
 import { CardSearch } from './CardSearch'
 import { CardSheet } from './CardSheet'
 import { ManaCost } from './ManaCost'
@@ -32,14 +33,19 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
 
   // What a wishlist row offers depends on where the card is.
   const wishAction = (c: DeckCard) => {
-    if (freeCopies(state, c.name) > 0) {
+    const fit = ctx.fit(deck, c)
+    const owned = freeCopies(state, c.name) > 0
+    const other = holders(state, c.name, deck.id)[0]
+    const got = { button: 'Got it', run: () => ctx.acquire(deck.id, c.name) }
+    if (fit === 'off') return { label: OFF_COLOR, tone: 'need', ...(owned || other ? { button: '', run: undefined } : got) }
+    if (fit === 'unknown' && (owned || other)) return { label: 'Loading colors…', tone: 'have', button: '', run: undefined }
+    if (owned) {
       return { label: 'In collection', tone: 'have', button: full ? 'Swap in' : 'Add', run: () => ctx.place(deck.id, { kind: 'add', card: c }) }
     }
-    const other = holders(state, c.name, deck.id)[0]
     if (other) {
       return { label: `In: ${other.name}`, tone: 'elsewhere', button: 'Move', run: () => ctx.place(deck.id, { kind: 'move', card: c, from: other.id }) }
     }
-    return { label: '', tone: 'need', button: 'Got it', run: () => ctx.acquire(deck.id, c.name) }
+    return { label: '', tone: 'need', ...got }
   }
 
   return (
@@ -78,13 +84,14 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
                       <i>{info(c)?.typeLine}</i>
                       {act?.label && <em className={act.tone}>{act.label}</em>}
                       {!act && c.borrowed && <em className="have">From collection</em>}
+                      {!act && ctx.fit(deck, c) === 'off' && <em className="need">{OFF_COLOR}</em>}
                     </span>
                     <small className="side">
                       <ManaCost cost={info(c)?.manaCost} />
                       {money(info(c)?.price)}
                     </small>
                   </button>
-                  {act && <button className="act" aria-label={`${act.button}: ${c.name}`} onClick={act.run}>{act.button}</button>}
+                  {act?.button && <button className="act" aria-label={`${act.button}: ${c.name}`} onClick={act.run}>{act.button}</button>}
                 </div>
               )
             })}

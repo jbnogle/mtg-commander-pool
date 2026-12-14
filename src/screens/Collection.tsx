@@ -99,9 +99,7 @@ function OwnedSheet({ ctx, card, close }: { ctx: Ctx; card: Owned; close: () => 
   const fits = (deckId: string) => {
     const deck = state.decks.find(d => d.id === deckId)!
     if ((findCard(deck, card.name)?.inDeck ?? 0) >= copyLimit(card.name)) return false
-    const commander = findCard(deck, deck.commander)
-    const colors = commander && info(commander)?.colors
-    return !colors || !i || i.colors.every(x => colors.includes(x))
+    return ctx.fit(deck, card) === 'ok'
   }
   const categoryIn = (deckId: string) => {
     const deck = state.decks.find(d => d.id === deckId)!

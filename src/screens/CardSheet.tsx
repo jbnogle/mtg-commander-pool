@@ -7,6 +7,7 @@ import {
 } from '../model'
 import { Info, printKey, printings } from '../scryfall'
 import { money } from './DeckView'
+import { OFF_COLOR } from '../legal'
 import { Stepper } from './Stepper'
 
 export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; name: string; close: (note?: string) => void }) {
@@ -24,7 +25,8 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
   const full = deckCount(deck) >= DECK_SIZE
   const wantsMore = card.inDeck < card.qty
   const limit = copyLimit(card.name)
-  const canAdd = !full && free > 0 && (wantsMore || card.qty < limit)
+  const fit = ctx.fit(deck, card)
+  const canAdd = fit === 'ok' && !full && free > 0 && (wantsMore || card.qty < limit)
 
   const showPrints = async () => {
     try {
@@ -50,6 +52,9 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
           {card.borrowed && ' Filled in here from your collection.'}
         </p>
 
+        {fit === 'off' && <p className="warn">{OFF_COLOR}, so it can't be added to this deck.</p>}
+        {fit === 'unknown' && <p className="muted">Loading card colors before it can be added…</p>}
+
         <Stepper label="In this deck" value={card.inDeck}
           less={card.inDeck > 0 ? () => {
             const next = release(state, deck.id, name)
@@ -71,12 +76,12 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
             less={card.qty > Math.max(1, card.inDeck) ? () => update(updateCard(state, deck.id, name, { qty: card.qty - 1 })) : undefined}
             more={card.qty < limit ? () => update(updateCard(state, deck.id, name, { qty: card.qty + 1 })) : undefined} />
         )}
-        {wantsMore && full && free > 0 && (
+        {fit === 'ok' && wantsMore && full && free > 0 && (
           <div className="actions">
             <button className="primary" onClick={() => ctx.place(deck.id, { kind: 'add', card })}>Swap in now</button>
           </div>
         )}
-        {wantsMore && free === 0 && others.length > 0 && (
+        {fit === 'ok' && wantsMore && free === 0 && others.length > 0 && (
           <div className="actions">
             {others.map(o => (
               <button className="primary" key={o.id}
