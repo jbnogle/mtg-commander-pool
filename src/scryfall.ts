@@ -12,6 +12,7 @@ export interface Info {
   cn: string
   image: string
   typeLine: string
+  manaCost?: string
   text?: string
   cmc?: number
   rank?: number
@@ -54,6 +55,8 @@ export function toInfo(card: any): Info {
     cn: card.collector_number,
     image: face?.image_uris?.normal ?? '',
     typeLine: card.type_line ?? '',
+    manaCost: card.mana_cost ??
+      card.card_faces?.map((x: { mana_cost?: string }) => x.mana_cost).filter(Boolean).join(' // ') ?? '',
     text: card.oracle_text ?? card.card_faces?.map((x: { oracle_text?: string }) => x.oracle_text ?? '').join('\n') ?? '',
     cmc: card.cmc ?? 0,
     rank: card.edhrec_rank,
@@ -88,7 +91,7 @@ export async function fetchCards(refs: Ref[], cache: Cache, force = false): Prom
   const stale = new Map<string, Ref>()
   for (const r of refs) {
     const k = printKey(r.name, r.set, r.cn)
-    if (force || !cache[k] || cache[k].tokens === undefined || Date.now() - cache[k].at > DAY) stale.set(k, r)
+    if (force || !cache[k] || cache[k].manaCost === undefined || Date.now() - cache[k].at > DAY) stale.set(k, r)
   }
   const found: Cache = {}
   const run = async (list: [string, Ref][], byName: boolean) => {

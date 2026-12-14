@@ -5,6 +5,7 @@ import { DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, h
 import { Info, exactMatch, printKey, searchCards } from '../scryfall'
 import { CardSheet } from './CardSheet'
 import { Preview } from './Preview'
+import { ManaCost } from './ManaCost'
 
 const FILTERS = ['All', 'In deck', 'Spare', 'Elsewhere', 'Need'] as const
 type Filter = (typeof FILTERS)[number]
@@ -72,8 +73,14 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
                 : 'Need'
               return (
                 <button className="line" style={colorStyle(cache[printKey(c.name, c.set, c.cn)]?.colors)} key={key(c.name)} onClick={() => setOpen(c.name)}>
-                  <span>{c.qty > 1 ? `${c.qty}× ` : ''}{c.name}</span>
-                  <small>{money(cache[printKey(c.name, c.set, c.cn)]?.price)}</small>
+                  <span>
+                    {c.qty > 1 ? `${c.qty}× ` : ''}{c.name}
+                    <i>{cache[printKey(c.name, c.set, c.cn)]?.typeLine}</i>
+                  </span>
+                  <small className="side">
+                    <ManaCost cost={cache[printKey(c.name, c.set, c.cn)]?.manaCost} />
+                    {money(cache[printKey(c.name, c.set, c.cn)]?.price)}
+                  </small>
                   <em className={c.inDeck >= c.qty ? 'deck' : st}>{label}</em>
                 </button>
               )
