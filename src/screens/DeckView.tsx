@@ -35,6 +35,9 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const categories = [...new Set(listed.map(c => c.category))]
     .sort((a, b) => (a === 'Commander' ? -1 : b === 'Commander' ? 1 : a.localeCompare(b)))
   const full = deckCount(deck) >= DECK_SIZE
+  const inDeck = deck.cards.filter(c => c.inDeck > 0)
+  const value = inDeck.reduce((n, c) => n + (info(c)?.price ?? 0) * c.inDeck, 0)
+  const unpriced = inDeck.reduce((n, c) => n + (info(c)?.price == null ? c.inDeck : 0), 0)
 
   // What a wishlist row offers depends on where the card is.
   const wishAction = (c: DeckCard) => {
@@ -58,6 +61,10 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       <a href="#/" className="back">‹ Decks</a>
       <h1>{deck.name}</h1>
       <p className="counts"><strong>Deck {deckCount(deck)}/{DECK_SIZE}</strong> · Wishlist {wishlistCount(deck)}</p>
+      <p className="value">
+        Estimated deck value <strong>{money(value)}</strong>
+        {unpriced > 0 && <small> · {unpriced} {unpriced === 1 ? 'card' : 'cards'} without a price left out</small>}
+      </p>
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
       {!full && <p><a href={`#/deck/${deck.id}/fill`}>Fill from collection ›</a> · <a href={`#/deck/${deck.id}/finish`}>Cheapest way to finish ›</a></p>}
       <div className="actions">

@@ -104,3 +104,5 @@ nav a.on { color: var(--accent); font-weight: 600; }
 .picker { max-height: 40dvh; overflow-y: auto; }
 .picker label { margin: 8px 0; }
 textarea[readonly] { font-size: .85rem; }
+
+.value { margin: -8px 0 12px; }
