@@ -2,7 +2,7 @@
 import { DECK_SIZE, Deck, Owned, State, findCard, findDeck, freeCopies, isBasic, key } from './model'
 import { Info } from './scryfall'
 
-const BASICS: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest', C: 'Wastes' }
+export const BASICS: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest', C: 'Wastes' }
 const WUBRG = ['W', 'U', 'B', 'R', 'G']
 export const COLOR_NAMES: Record<string, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' }
 

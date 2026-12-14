@@ -100,3 +100,7 @@ nav a.on { color: var(--accent); font-weight: 600; }
 
 .landline strong { min-width: 6ch; text-align: right; }
 .line.landline em { min-width: 9ch; }
+
+.picker { max-height: 40dvh; overflow-y: auto; }
+.picker label { margin: 8px 0; }
+textarea[readonly] { font-size: .85rem; }
