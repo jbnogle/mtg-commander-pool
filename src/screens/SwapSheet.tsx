@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Ctx } from '../App'
-import { mainType } from '../fill'
+import { mainType } from '../categorize'
 import { DECK_SIZE, DeckCard, Incoming, addOwned, findDeck, isCommander, key, shelve, swapIn } from '../model'
 import { printKey } from '../scryfall'
 import { colorStyle } from './colors'

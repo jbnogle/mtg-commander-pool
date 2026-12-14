@@ -113,6 +113,13 @@ export function rank(deck: Deck, candidates: Info[], themes: Theme[]): Suggestio
   return out.sort((a, b) => b.score - a.score)
 }
 
+/** Synergy decides; popularity (under 1, less than any theme) separates similar cards. */
+export function score(info: Info | undefined, themes: Theme[]): number {
+  if (!info) return 0
+  const synergy = themes.filter(t => t.test(info)).reduce((n, t) => n + t.weight, 0)
+  return synergy + (info.rank ? 0.9 * Math.max(0, 1 - info.rank / 20000) : 0)
+}
+
 export const BUCKETS = ['1 or less', '2', '3', '4+'] as const
 export const bucket = (info: Info) => BUCKETS[Math.min(3, Math.max(0, Math.floor(info.cmc ?? 0) - 1))]
 

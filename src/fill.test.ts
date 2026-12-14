@@ -22,7 +22,7 @@ describe('filling from the collection', () => {
     expect(got.map(f => f.card.name)).toEqual(['Bear', 'Bite'])
   })
   it('matches categories by job, then card type', () => {
-    expect(got.map(f => f.card.category)).toEqual(['Tokens', 'Removal'])
+    expect(got.map(f => f.card.category)).toEqual(['Creature', 'Removal'])
   })
   it('counts the open spots per category', () => {
     expect(gaps(deck)).toEqual({ Tokens: 1, Removal: 1 })

@@ -93,7 +93,7 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
         )}
         {hole && (
           <p className="hole">
-            {findDeck(state, hole).name} is now one short. <a href={`#/deck/${hole}/fill`}>Fill it from your collection ›</a>
+            {findDeck(state, hole).name} is now one short. <a href={`#/deck/${hole}/fill`}>Fill it ›</a>
           </p>
         )}
 

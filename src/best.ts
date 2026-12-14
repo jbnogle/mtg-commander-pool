@@ -4,7 +4,9 @@ import { guessCategory } from './fill'
 import { Plan, plan } from './finish'
 import { Deck, DeckCard, Owned, State, findCard } from './model'
 import { Info } from './scryfall'
-import { Theme, findThemes } from './suggest'
+import { Theme, findThemes, score } from './suggest'
+
+export { score }
 
 type InfoOf = (c: Owned) => Info | undefined
 export const AUTO_THEMES = 4 // themes switched on until the user chooses
@@ -16,13 +18,6 @@ export function activeThemes(deck: Deck, infoOf: InfoOf): Theme[] {
   })
   const chosen = deck.themes ?? themes.slice(0, AUTO_THEMES).map(t => t.id)
   return themes.filter(t => chosen.includes(t.id))
-}
-
-/** Synergy decides; popularity (under 1, less than any theme) separates similar cards. */
-export function score(info: Info | undefined, themes: Theme[]): number {
-  if (!info) return 0
-  const synergy = themes.filter(t => t.test(info)).reduce((n, t) => n + t.weight, 0)
-  return synergy + (info.rank ? 0.9 * Math.max(0, 1 - info.rank / 20000) : 0)
 }
 
 export function reasons(info: Info | undefined, themes: Theme[]): string[] {

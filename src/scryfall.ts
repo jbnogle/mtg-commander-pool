@@ -86,6 +86,21 @@ async function request(path: string, init?: RequestInit) {
 
 export interface Ref { name: string; set?: string; cn?: string }
 
+/** Which of these cards match a search term. Null if Scryfall didn't understand the term. */
+export async function matchNames(term: string, names: string[]): Promise<string[] | null> {
+  const list = names.map(n => `!"${n}"`).join(' or ')
+  let json
+  try {
+    json = await request(`/cards/search?q=${encodeURIComponent(`${term} (${list})`)}`)
+  } catch (e) {
+    if (e instanceof Error && /returned 4(00|22)/.test(e.message)) return null
+    throw e
+  }
+  if (json.warnings?.length) return null
+  // Double-faced cards may be saved under either the full name or the front.
+  return (json.data ?? []).flatMap((c: { name: string }) => [key(c.name), key(c.name.split(' // ')[0])])
+}
+
 /** Fetch whatever is missing or older than a day. Returns only the new entries. */
 export async function fetchCards(refs: Ref[], cache: Cache, force = false): Promise<Cache> {
   const stale = new Map<string, Ref>()

@@ -2,26 +2,14 @@
 import { defaultTargets } from './finish'
 import { Deck, Owned, State, copyLimit, findCard, freeCopies, isBasic, isCommander, key } from './model'
 import { Info } from './scryfall'
-import { Theme, role } from './suggest'
-
-const TYPES = ['Land', 'Creature', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Planeswalker', 'Battle']
-export const mainType = (info?: Info) => {
-  const front = info?.typeLine.split(' // ')[0] ?? ''
-  return TYPES.find(t => front.includes(t))
-}
+import { categoryFor, doubtful } from './categorize'
+import { Theme, score } from './suggest'
 
 /** The deck category an owned card would count toward. */
 export function guessCategory(deck: Deck, info: Info, saved: string | undefined, infoOf: (name: string) => Info | undefined) {
-  const picks = deck.cards.filter(c => !c.borrowed && c.category !== 'Commander')
-  const has = (category?: string) => !!category && picks.some(c => c.category === category)
-  if (has(saved)) return saved!
-  const type = mainType(info)
-  if (type === 'Land') return picks.find(c => /^lands?$/i.test(c.category))?.category ?? 'Land'
-  const job = role(info)
-  if (has(job)) return job!
-  const tally = new Map<string, number>()
-  for (const c of picks) if (mainType(infoOf(c.name)) === type) tally.set(c.category, (tally.get(c.category) ?? 0) + 1)
-  return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? saved ?? job ?? type ?? 'Other'
+  const known = saved && saved !== 'Other' && !doubtful(saved, info) &&
+    deck.cards.some(c => !c.borrowed && c.category === saved)
+  return known ? saved : categoryFor(deck, info, infoOf)
 }
 
 /** How many more of each category the deck wants, going by its picks. */
@@ -63,7 +51,7 @@ export function fillers(s: State, deck: Deck, infoFor: (card: Owned) => Info | u
       info,
       wanted,
       reasons: hits.slice(0, 3).map(t => t.label),
-      score: (wanted ? 100 : 0) + hits.reduce((n, t) => n + t.weight, 0) + (info.rank ? Math.max(0, 1 - info.rank / 20000) : 0),
+      score: score(info, themes),
     })
   }
   return out.sort((a, b) => b.score - a.score || a.card.name.localeCompare(b.card.name))

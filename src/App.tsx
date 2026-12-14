@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DECK_SIZE, Deck, Incoming, Owned, State, addFromCollection, addOwned, deckCount, findCard, findDeck, gotCopy, moveCopy } from './model'
 import { Cache, Ref, fetchCards, loadCache, printKey, saveCache } from './scryfall'
 import { Fit, colorFit } from './legal'
@@ -11,7 +11,8 @@ import { Considering } from './screens/Suggest'
 import { Tokens } from './screens/Tokens'
 import { Settings } from './screens/Settings'
 import { Collection } from './screens/Collection'
-import { Fill } from './screens/Fill'
+import { sortUncategorized } from './categorize'
+import { fetchTags, untagged } from './tags'
 import { SwapSheet } from './screens/SwapSheet'
 
 export interface Ctx {
@@ -77,6 +78,23 @@ export function App() {
   const commanders = state.decks.flatMap(d => d.cards.filter(c => c.name === d.commander))
   const commanderRefs = commanders.map(c => printKey(c.name, c.set, c.cn)).join()
   useEffect(() => { void need(commanders) }, [commanderRefs, need]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Look up what cards do in the background, then sort any that are still "Other".
+  const [tagged, setTagged] = useState(0)
+  const tagging = useRef(false)
+  const names = [...new Set([...state.decks.flatMap(d => d.cards.map(c => c.name)), ...Object.keys(state.owned)])]
+  const wanted = untagged(names).join('|')
+  useEffect(() => {
+    if (!wanted || tagging.current) return
+    tagging.current = true
+    fetchTags(wanted.split('|'))
+      .then(() => setTagged(n => n + 1))
+      .catch(() => {}) // tried again next time the app opens or a card is added
+      .finally(() => { tagging.current = false })
+  }, [wanted, tagged])
+  useEffect(() => {
+    const next = sortUncategorized(state, c => cache[printKey(c.name, c.set, c.cn)])
+    if (next !== state) update(next)
+  }, [state, cache, tagged, update])
   const full = (deckId: string) => deckCount(findDeck(state, deckId)) >= DECK_SIZE
   const acquire = (deckId: string, name: string) => {
     const card = findCard(findDeck(state, deckId), name)!
@@ -99,9 +117,8 @@ export function App() {
   return (
     <div className="app">
       {saveError && <p className="warn">{saveError}</p>}
-      {deck && sub === 'finish' ? <Finish key={deck.id} ctx={ctx} deck={deck} />
+      {deck && (sub === 'finish' || sub === 'fill') ? <Finish key={deck.id} ctx={ctx} deck={deck} />
         : deck && sub === 'tokens' ? <Tokens key={deck.id} ctx={ctx} deck={deck} />
-        : deck && sub === 'fill' ? <Fill key={deck.id} ctx={ctx} deck={deck} />
         : deck && sub === 'suggest' ? <main key={deck.id}><a href={`#/deck/${deck.id}`} className="back">‹ {deck.name}</a><Considering ctx={ctx} deck={deck} /></main>
         : deck ? <DeckView key={deck.id} ctx={ctx} deck={deck} />
         : page === 'collection' ? <Collection ctx={ctx} />

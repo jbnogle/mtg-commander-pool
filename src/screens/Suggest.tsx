@@ -60,7 +60,7 @@ export function Considering({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const add = (s: Suggestion) => {
     const { name, set, cn } = s.info
     ctx.addInfo({ [printKey(name, set, cn)]: s.info })
-    update(addToPool(state, deck.id, { name, set, cn, category: s.category }))
+    update(addToPool(state, deck.id, { name, set, cn, category: 'Other' }))
   }
 
   return (

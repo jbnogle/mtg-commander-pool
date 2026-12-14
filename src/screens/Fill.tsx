@@ -8,7 +8,7 @@ import { colorStyle } from './colors'
 import { money } from './DeckView'
 import { Preview } from './Preview'
 
-export function Fill({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
+export function OwnedFill({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const { state, cache, need, update } = ctx
   const [open, setOpen] = useState<Filler | null>(null)
   const owned = Object.keys(state.owned).map(k => state.collection?.[k] ?? { name: k })
@@ -70,10 +70,9 @@ export function Fill({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const others = options.filter(f => !short[f.card.category])
 
   return (
-    <main>
-      <a href={`#/deck/${deck.id}`} className="back">‹ {deck.name}</a>
-      <h1>Fill from collection</h1>
-      <p className="counts"><strong>Deck {deckCount(deck)}/{DECK_SIZE}</strong> · {open_} open spots</p>
+    <section>
+      <p className="counts"><strong>{open_} open spots</strong></p>
+      <p className="muted">Cards you own and aren't using, ranked the same way as Best. Nothing to buy.</p>
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
       {!colors && <p className="muted">Loading your commander…</p>}
       {!open_ && <p>This deck is full.</p>}
@@ -97,6 +96,6 @@ export function Fill({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       {open_ > 0 && others.map(row)}
       {colors && !options.length && <p className="muted">No unused cards in your collection fit this deck. <a href="#/collection">Add cards you own ›</a></p>}
       {open && <Preview name={open.card.name} info={open.info} close={() => setOpen(null)} />}
-    </main>
+    </section>
   )
 }

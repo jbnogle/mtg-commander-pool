@@ -9,13 +9,14 @@ import { Preview } from './Preview'
 import { BestSets } from './BestSets'
 import { activeThemes, bestPlan, reasons, score } from '../best'
 import { Considering } from './Suggest'
+import { OwnedFill } from './Fill'
 import { bySet, collectorNumber, setLabel } from './sets'
 
 export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const { state, cache, need, update } = ctx
   const [open, setOpen] = useState('')
   const [group, setGroup] = useState<'category' | 'set' | 'best'>('category')
-  const [mode, setMode] = useState<'cheapest' | 'best'>('cheapest')
+  const [mode, setMode] = useState<'owned' | 'cheapest' | 'best'>('owned')
   const owned = Object.keys(state.owned).map(k => state.collection?.[k] ?? { name: k })
   const refs = [...deck.cards, ...owned].map(c => `${c.name}|${c.set}|${c.cn}`).join()
   useEffect(() => { void need([...deck.cards, ...owned]) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -68,9 +69,13 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       <a href={`#/deck/${deck.id}`} className="back">‹ {deck.name}</a>
       <h1>Finish the deck</h1>
       <div className="chips">
-        <button className={best ? '' : 'on'} aria-pressed={!best} onClick={() => setMode('cheapest')}>Cheapest</button>
-        <button className={best ? 'on' : ''} aria-pressed={best} onClick={() => setMode('best')}>Best</button>
+        {(['owned', 'cheapest', 'best'] as const).map(m => (
+          <button key={m} className={m === mode ? 'on' : ''} aria-pressed={m === mode} onClick={() => setMode(m)}>
+            {m === 'owned' ? 'Owned' : m === 'cheapest' ? 'Cheapest' : 'Best'}
+          </button>
+        ))}
       </div>
+      {mode === 'owned' ? <OwnedFill ctx={ctx} deck={deck} /> : <>
       {best && (
         <>
           <p className="muted">
@@ -90,7 +95,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       {unloaded > 0 && <p className="warn">Card data is missing for {unloaded} cards, so prices and creature counts are incomplete.</p>}
       {offColor.length > 0 && <p className="muted">Left out, outside commander colors: {offColor.map(c => c.name).join(', ')}.</p>}
       {p.unpriced > 0 && <p className="muted">{p.unpriced} picks have no price and aren't in the total.</p>}
-      {p.empty > 0 && <p className="warn">Your deck and wishlist are {p.empty} cards short of {DECK_SIZE}. Add to the wishlist, or <a href={`#/deck/${deck.id}/fill`}>fill from your collection</a>.</p>}
+      {p.empty > 0 && <p className="warn">Your deck and wishlist are {p.empty} cards short of {DECK_SIZE}. Add to the wishlist, or <button onClick={() => setMode('owned')}>see what you own</button>.</p>}
       {p.overCreatures && <p className="warn">Needed {p.creatures} creatures to fill the deck, over your limit of {p.maxCreatures}.</p>}
       {p.overTarget.length > 0 && <p className="muted">Over target to reach {DECK_SIZE}: {p.overTarget.join(', ')}.</p>}
 
@@ -129,6 +134,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       {free.length > 0 && <h3>Add from cards you own</h3>}
       {free.map(line)}
       {best && <Considering ctx={ctx} deck={deck} />}
+      </>}
       {shown && <Preview name={shown.name} info={info(shown)} close={() => setOpen('')} />}
     </main>
   )

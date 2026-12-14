@@ -9,6 +9,7 @@ import { CardSearch } from './CardSearch'
 import { CardSheet } from './CardSheet'
 import { ManaCost } from './ManaCost'
 import { LandSheet } from './LandSheet'
+import { CategorySheet } from './CategorySheet'
 import { ExportSheet } from './ExportSheet'
 
 export const money = (n: number | null | undefined) => (n == null ? '—' : `$${n.toFixed(2)}`)
@@ -21,6 +22,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const [note, setNote] = useState('')
   const [lands, setLands] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [checking, setChecking] = useState(false)
 
   const refs = deck.cards.map(c => `${c.name}|${c.set}|${c.cn}`).join()
   useEffect(() => { void need(deck.cards) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -66,9 +68,10 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         {unpriced > 0 && <small> · {unpriced} {unpriced === 1 ? 'card' : 'cards'} without a price left out</small>}
       </p>
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
-      {!full && <p><a href={`#/deck/${deck.id}/fill`}>Fill from collection ›</a> · <a href={`#/deck/${deck.id}/finish`}>Finish the deck ›</a></p>}
+      {!full && <p><a href={`#/deck/${deck.id}/finish`}>Finish the deck ›</a></p>}
       <div className="actions">
         <button onClick={() => { setNote(''); setLands(true) }}>Optimize basic lands…</button>
+        <button onClick={() => { setNote(''); setChecking(true) }}>Check categories…</button>
         <button onClick={() => setExporting(true)}>Export…</button>
       </div>
       <AddCard ctx={ctx} deck={deck} />
@@ -119,6 +122,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
             : tab === 'deck' ? 'No cards in this deck yet.' : 'Nothing on the wishlist. Add cards above.'}
         </p>
       )}
+      {checking && <CategorySheet ctx={ctx} deck={deck} close={message => { setChecking(false); setNote(message ?? '') }} />}
       {exporting && <ExportSheet ctx={ctx} deck={deck} close={() => setExporting(false)} />}
       {lands && <LandSheet ctx={ctx} deck={deck} close={message => { setLands(false); setNote(message ?? '') }} />}
       {open && findCard(deck, open) && (
@@ -141,11 +145,12 @@ function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         return { text: full ? 'Added' : have ? 'Add another' : 'Add', full }
       }}
       add={(r, category) => {
+        // 'Other' is sorted into a real category once the card has been looked up.
         const fallback = r.typeLine.includes('Land') ? 'Land' : 'Other'
         const next = addToPool(ctx.state, deck.id, { name: r.name, set: r.set, cn: r.cn, category: category || fallback })
         return {
           next,
-          note: `Added ${r.name} to ${findCard(findDeck(next, deck.id), r.name)!.category}.`,
+          note: `Added ${r.name} to the wishlist.`,
           undo: s => ({ ...s, decks: s.decks.map(d => (d.id === deck.id ? deck : d)) }),
         }
       }} />
