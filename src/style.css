@@ -88,3 +88,9 @@ nav a.on { color: var(--accent); font-weight: 600; }
 .tabs button { flex: 1; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--muted); font-weight: 600; }
 .tabs button[aria-selected=true] { color: var(--accent); border-bottom-color: var(--accent); }
 .sheet .line img { width: auto; margin: 0; }
+
+.colorpick { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.colorpick button { min-width: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; }
+.colorpick button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.colorpick .mana { display: flex; }
+.colorpick .mana img { width: 22px; height: 22px; }

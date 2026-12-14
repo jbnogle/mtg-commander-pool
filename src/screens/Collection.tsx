@@ -10,6 +10,8 @@ import { money } from './DeckView'
 import { ManaCost } from './ManaCost'
 import { Stepper } from './Stepper'
 
+const COLORS = [['W', 'White'], ['U', 'Blue'], ['B', 'Black'], ['R', 'Red'], ['G', 'Green'], ['C', 'Colorless']]
+
 const ownedCard = (s: State, k: string): Owned =>
   s.collection?.[k] ?? s.decks.flatMap(d => d.cards).find(c => key(c.name) === k) ?? { name: k }
 
@@ -27,6 +29,7 @@ export function Collection({ ctx }: { ctx: Ctx }) {
   const [query, setQuery] = useState('')
   const [freeOnly, setFreeOnly] = useState(false)
   const [open, setOpen] = useState('')
+  const [picked, setPicked] = useState<string[]>([])
 
   const all = Object.keys(state.owned)
     .map(k => ownedCard(state, k))
@@ -37,8 +40,14 @@ export function Collection({ ctx }: { ctx: Ctx }) {
   useEffect(() => { void need(all) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const wanted = query.trim().toLowerCase()
+  // A card shows if it has any of the picked colors. Unloaded cards have no known color yet.
+  const hasColor = (colors?: string[]) =>
+    !!colors && (colors.length ? colors.some(x => picked.includes(x)) : picked.includes('C'))
+  const toggle = (color: string) =>
+    setPicked(picked.includes(color) ? picked.filter(x => x !== color) : [...picked, color])
   const shown = all.filter(c =>
     (!freeOnly || freeCopies(state, c.name) > 0) &&
+    (!picked.length || hasColor(info(c)?.colors)) &&
     (!wanted || `${c.name} ${info(c)?.typeLine ?? ''}`.toLowerCase().includes(wanted)))
   const total = all.reduce((n, c) => n + state.owned[key(c.name)], 0)
 
@@ -59,6 +68,15 @@ export function Collection({ ctx }: { ctx: Ctx }) {
         <button className={freeOnly ? '' : 'on'} onClick={() => setFreeOnly(false)}>All</button>
         <button className={freeOnly ? 'on' : ''} onClick={() => setFreeOnly(true)}>Not in a deck</button>
       </div>
+      <div className="colorpick" role="group" aria-label="Filter by color">
+        {COLORS.map(([color, name]) => (
+          <button key={color} aria-label={name} aria-pressed={picked.includes(color)} onClick={() => toggle(color)}>
+            <ManaCost cost={`{${color}}`} />
+          </button>
+        ))}
+        {picked.length > 0 && <button onClick={() => setPicked([])}>Clear</button>}
+      </div>
+      {picked.length > 0 && <p className="muted">Showing {shown.length} of {all.length} different cards.</p>}
       <div className="filter">
         <input type="search" aria-label="Filter your collection" placeholder="⌕ Filter by name or type"
           value={query} onChange={e => setQuery(e.target.value)} />
