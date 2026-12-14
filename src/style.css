@@ -94,3 +94,6 @@ nav a.on { color: var(--accent); font-weight: 600; }
 .colorpick button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
 .colorpick .mana { display: flex; }
 .colorpick .mana img { width: 22px; height: 22px; }
+
+.landline strong { min-width: 6ch; text-align: right; }
+.line.landline em { min-width: 9ch; }

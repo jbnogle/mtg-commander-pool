@@ -7,6 +7,7 @@ import { OFF_COLOR } from '../legal'
 import { CardSearch } from './CardSearch'
 import { CardSheet } from './CardSheet'
 import { ManaCost } from './ManaCost'
+import { LandSheet } from './LandSheet'
 
 export const money = (n: number | null | undefined) => (n == null ? '—' : `$${n.toFixed(2)}`)
 
@@ -16,6 +17,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const [open, setOpen] = useState('')
   const [query, setQuery] = useState('')
   const [note, setNote] = useState('')
+  const [lands, setLands] = useState(false)
 
   const refs = deck.cards.map(c => `${c.name}|${c.set}|${c.cn}`).join()
   useEffect(() => { void need(deck.cards) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -55,6 +57,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       <p className="counts"><strong>Deck {deckCount(deck)}/{DECK_SIZE}</strong> · Wishlist {wishlistCount(deck)}</p>
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
       {!full && <p><a href={`#/deck/${deck.id}/fill`}>Fill from collection ›</a> · <a href={`#/deck/${deck.id}/finish`}>Cheapest way to finish ›</a></p>}
+      <p><button onClick={() => { setNote(''); setLands(true) }}>Optimize basic lands…</button></p>
       <AddCard ctx={ctx} deck={deck} />
       <p><a href={`#/deck/${deck.id}/suggest`}>Suggested cards ›</a> · <a href={`#/deck/${deck.id}/tokens`}>Tokens ›</a></p>
       <div className="tabs" role="tablist">
@@ -104,6 +107,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
             : tab === 'deck' ? 'No cards in this deck yet.' : 'Nothing on the wishlist. Add cards above or from Suggested cards.'}
         </p>
       )}
+      {lands && <LandSheet ctx={ctx} deck={deck} close={message => { setLands(false); setNote(message ?? '') }} />}
       {open && findCard(deck, open) && (
         <CardSheet ctx={ctx} deck={deck} name={open} close={message => { setOpen(''); setNote(message ?? '') }} />
       )}
