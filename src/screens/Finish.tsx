@@ -7,23 +7,31 @@ import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
 import { BestSets } from './BestSets'
+import { activeThemes, bestPlan, reasons, score } from '../best'
+import { Considering } from './Suggest'
 import { bySet, collectorNumber, setLabel } from './sets'
 
 export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const { state, cache, need, update } = ctx
   const [open, setOpen] = useState('')
   const [group, setGroup] = useState<'category' | 'set' | 'best'>('category')
-  const refs = deck.cards.map(c => `${c.name}|${c.set}|${c.cn}`).join()
-  useEffect(() => { void need(deck.cards) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [mode, setMode] = useState<'cheapest' | 'best'>('cheapest')
+  const owned = Object.keys(state.owned).map(k => state.collection?.[k] ?? { name: k })
+  const refs = [...deck.cards, ...owned].map(c => `${c.name}|${c.set}|${c.cn}`).join()
+  useEffect(() => { void need([...deck.cards, ...owned]) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const info = (c: { name: string; set?: string; cn?: string }) => cache[printKey(c.name, c.set, c.cn)]
   // Off-color wishlist cards can't finish the deck, so they're left out of the plan.
   const offColor = deck.cards.filter(c => c.qty > c.inDeck && ctx.fit(deck, c) === 'off')
   const usable = { ...deck, cards: deck.cards.map(c => (offColor.includes(c) ? { ...c, qty: c.inDeck } : c)) }
-  const p = plan(state, usable, c => ({
-    price: info(c)?.price ?? null,
-    creature: info(c)?.typeLine.split(' // ')[0].includes('Creature') ?? false,
-  }))
+  const best = mode === 'best'
+  const themes = activeThemes(deck, info)
+  const p = best
+    ? bestPlan(state, deck, info, c => ctx.fit(deck, c) === 'ok')
+    : plan(state, usable, c => ({
+      price: info(c)?.price ?? null,
+      creature: info(c)?.typeLine.split(' // ')[0].includes('Creature') ?? false,
+    }))
   const unloaded = deck.cards.filter(c => !info(c)).length
   const buy = p.picks.filter(x => !x.owned)
   const free = p.picks.filter(x => x.owned)
@@ -36,26 +44,47 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const line = (x: (typeof p.picks)[number]) => (
     <div className="line" style={colorStyle(info(x.card)?.colors)} key={key(x.card.name) + x.owned}>
       <button className="peek" onClick={() => setOpen(x.card.name)}>
-        <span>{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{group === 'set' && !x.owned && collectorNumber(x.card, info(x.card)) ? `#${collectorNumber(x.card, info(x.card))} · ` : ''}{x.card.category}</i></span>
+        <span>{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{group === 'set' && !x.owned && collectorNumber(x.card, info(x.card)) ? `#${collectorNumber(x.card, info(x.card))} · ` : ''}{x.card.category}{best && reasons(info(x.card), themes).length > 0 ? ` · ${reasons(info(x.card), themes).join(', ')}` : ''}</i></span>
         <small>{x.owned ? 'Owned' : money(x.price)}</small>
       </button>
-      {!x.owned && <button onClick={() => ctx.acquire(deck.id, x.card.name)}>Got it</button>}
+      {x.owned
+        ? <button aria-label={`Add ${x.card.name}`} onClick={() => ctx.place(deck.id, { kind: 'add', card: x.card })}>Add</button>
+        : <button onClick={() => ctx.acquire(deck.id, x.card.name)}>Got it</button>}
     </div>
   )
 
   const inSetOrder = bySet<DeckCard>(info)
   const sorted = [...buy].sort((a, b) => group === 'set'
     ? inSetOrder(a.card, b.card)
-    : a.card.category.localeCompare(b.card.category) || (a.price ?? 0) - (b.price ?? 0))
+    : a.card.category.localeCompare(b.card.category) ||
+      (best ? score(info(b.card), themes) - score(info(a.card), themes) : (a.price ?? 0) - (b.price ?? 0)))
   const heading = (x: (typeof buy)[number]) =>
     group === 'set' ? setLabel(x.card, info(x.card)) : x.card.category
 
-  const shown = deck.cards.find(c => c.name === open)
+  const shown = deck.cards.find(c => c.name === open) ?? p.picks.find(x => x.card.name === open)?.card
 
   return (
     <main>
       <a href={`#/deck/${deck.id}`} className="back">‹ {deck.name}</a>
-      <h1>Cheapest way to finish</h1>
+      <h1>Finish the deck</h1>
+      <div className="chips">
+        <button className={best ? '' : 'on'} aria-pressed={!best} onClick={() => setMode('cheapest')}>Cheapest</button>
+        <button className={best ? 'on' : ''} aria-pressed={best} onClick={() => setMode('best')}>Best</button>
+      </div>
+      {best && (
+        <>
+          <p className="muted">
+            Strongest fit from your wishlist and collection, balanced by category.
+            {themes.length > 0 ? ` Ranked for ${themes.map(t => t.label).join(', ')} (change themes under Worth considering), then popularity.` : ' No clear themes yet, so ranked by popularity.'}
+          </p>
+          <label>Most to pay per card{' '}
+            <select value={deck.maxPrice ?? ''} onChange={e => patch({ maxPrice: e.target.value ? Number(e.target.value) : undefined })}>
+              <option value="">No limit</option>
+              {[1, 2, 5, 10, 20, 50].map(n => <option key={n} value={n}>${n}</option>)}
+            </select>
+          </label>
+        </>
+      )}
       <p className="counts"><strong>Buy {buy.reduce((n, x) => n + x.qty, 0)} cards · {money(p.cost)}</strong></p>
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
       {unloaded > 0 && <p className="warn">Card data is missing for {unloaded} cards, so prices and creature counts are incomplete.</p>}
@@ -99,6 +128,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       ))}
       {free.length > 0 && <h3>Add from cards you own</h3>}
       {free.map(line)}
+      {best && <Considering ctx={ctx} deck={deck} />}
       {shown && <Preview name={shown.name} info={info(shown)} close={() => setOpen('')} />}
     </main>
   )

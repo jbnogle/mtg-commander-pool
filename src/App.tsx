@@ -7,7 +7,7 @@ import { Home } from './screens/Home'
 import { DeckView } from './screens/DeckView'
 import { BuyList } from './screens/BuyList'
 import { Finish } from './screens/Finish'
-import { Suggest } from './screens/Suggest'
+import { Considering } from './screens/Suggest'
 import { Tokens } from './screens/Tokens'
 import { Settings } from './screens/Settings'
 import { Collection } from './screens/Collection'
@@ -102,7 +102,7 @@ export function App() {
       {deck && sub === 'finish' ? <Finish key={deck.id} ctx={ctx} deck={deck} />
         : deck && sub === 'tokens' ? <Tokens key={deck.id} ctx={ctx} deck={deck} />
         : deck && sub === 'fill' ? <Fill key={deck.id} ctx={ctx} deck={deck} />
-        : deck && sub === 'suggest' ? <Suggest key={deck.id} ctx={ctx} deck={deck} />
+        : deck && sub === 'suggest' ? <main key={deck.id}><a href={`#/deck/${deck.id}`} className="back">‹ {deck.name}</a><Considering ctx={ctx} deck={deck} /></main>
         : deck ? <DeckView key={deck.id} ctx={ctx} deck={deck} />
         : page === 'collection' ? <Collection ctx={ctx} />
         : page === 'buy' ? <BuyList ctx={ctx} />

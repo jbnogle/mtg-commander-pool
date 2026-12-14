@@ -1,16 +1,17 @@
 import { colorStyle } from './colors'
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
-import { Deck, addToPool, findCard, freeCopies } from '../model'
+import { DECK_SIZE, Deck, addToPool, deckCount, findCard, freeCopies } from '../model'
 import { Info, printKey, searchTheme } from '../scryfall'
 import { BUCKETS, Suggestion, bucket, findThemes, infoFor, rank } from '../suggest'
+import { AUTO_THEMES } from '../best'
 import { money } from './DeckView'
 import { Preview } from './Preview'
 
 const PAGE = 8
-const AUTO = 4 // themes switched on until the user chooses
 
-export function Suggest({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
+/** Cards you haven't listed that fit the deck's themes. */
+export function Considering({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const { state, cache, need, update } = ctx
   const [results, setResults] = useState<Record<string, Info[]>>({})
   const [error, setError] = useState('')
@@ -23,7 +24,7 @@ export function Suggest({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
 
   const info = infoFor(deck, cache)
   const themes = findThemes(deck, info)
-  const chosen = deck.themes ?? themes.slice(0, AUTO).map(t => t.id)
+  const chosen = deck.themes ?? themes.slice(0, AUTO_THEMES).map(t => t.id)
   const active = themes.filter(t => chosen.includes(t.id))
   const colors = info(deck.commander)?.colors
 
@@ -46,7 +47,9 @@ export function Suggest({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
     return () => { stop = true }
   }, [wanted, attempt]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Until the deck is full, spare cards you own are already covered by the picks above.
   const list = rank(deck, active.flatMap(t => results[t.id] ?? []), active)
+    .filter(s => deckCount(deck) >= DECK_SIZE || freeCopies(state, s.info.name) === 0)
   const loading = !error && active.some(t => !results[t.id])
 
   const toggle = (id: string) => {
@@ -61,14 +64,13 @@ export function Suggest({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   }
 
   return (
-    <main>
-      <a href={`#/deck/${deck.id}`} className="back">‹ {deck.name}</a>
-      <h1>Suggestions</h1>
+    <section>
+      <h2>Worth considering</h2>
       {!info(deck.commander) ? (
         <p className="muted">{ctx.offline || (findCard(deck, deck.commander) ? 'Loading your commander…' : 'This deck has no commander, so there are no colors or themes to go on.')}</p>
       ) : (
         <>
-          <p className="muted">Themes found in your commander, deck and wishlist. Tap to turn them on or off.</p>
+          <p className="muted">Cards you haven't listed, from themes in your commander, deck and wishlist. Tap a theme to turn it on or off.</p>
           <div className="chips wrap">
             {themes.map(t => (
               <button key={t.id} aria-pressed={chosen.includes(t.id)} className={chosen.includes(t.id) ? 'on' : ''} onClick={() => toggle(t.id)}>
@@ -93,7 +95,7 @@ export function Suggest({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
                       <span>{s.info.name}<i>{s.reasons.join(' · ')}</i></span>
                       <small>{freeCopies(state, s.info.name) > 0 ? 'Owned' : money(s.info.price)}</small>
                     </button>
-                    <button aria-label={`Add ${s.info.name}`} onClick={() => add(s)}>Add</button>
+                    <button aria-label={`Add ${s.info.name}`} onClick={() => add(s)}>Add to wishlist</button>
                   </div>
                 ))}
                 {all.length > n && <button onClick={() => setShown(o => ({ ...o, [b]: n + PAGE }))}>Show more</button>}
@@ -103,6 +105,6 @@ export function Suggest({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         </>
       )}
       {open && <Preview name={open.info.name} info={open.info} close={() => setOpen(null)} />}
-    </main>
+    </section>
   )
 }

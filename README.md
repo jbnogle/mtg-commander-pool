@@ -7,6 +7,7 @@ A phone-friendly Magic: The Gathering Commander deck builder that tracks what yo
 - Fill open spots with similar cards you already own.
 - A card sitting in another deck is flagged, and can be moved.
 - A buy list with Scryfall prices.
+- Finish a deck the cheapest way or with the best fit, with other cards worth considering.
 - Export a deck as text, optionally topped up to 100.
 - Import from an Archidekt text export. Cards tagged `Have` are marked owned.
 

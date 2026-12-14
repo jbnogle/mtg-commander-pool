@@ -1,13 +1,14 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { bestPlan } from '../best'
 import { Ctx } from '../App'
-import { Entry, Style, basicLands, deckEntries, extras, fillCheapest, fillRandom, format } from '../export'
+import { Entry, Style, basicLands, deckEntries, extras, fillCheapest, fillFrom, fillRandom, format } from '../export'
 import { DECK_SIZE, Deck, Owned, deckCount, key } from '../model'
 import { printKey } from '../scryfall'
 import { SearchInput } from './SearchInput'
 import { Stepper } from './Stepper'
 
 const STYLES: [Style, string][] = [['headings', 'With headings'], ['plain', 'Plain'], ['archidekt', 'Archidekt']]
-const FILLS = [['none', 'Leave as is'], ['manual', 'Manual'], ['random', 'Random'], ['cheapest', 'Cheapest']] as const
+const FILLS = [['none', 'Leave as is'], ['manual', 'Manual'], ['random', 'Random'], ['cheapest', 'Cheapest'], ['best', 'Best']] as const
 
 export function ExportSheet({ ctx, deck, close }: { ctx: Ctx; deck: Deck; close: () => void }) {
   const { state, cache } = ctx
@@ -22,6 +23,10 @@ export function ExportSheet({ ctx, deck, close }: { ctx: Ctx; deck: Deck; close:
 
   const infoOf = (c: Owned) => cache[printKey(c.name, c.set, c.cn)]
   const ok = (c: Owned) => ctx.fit(deck, c) === 'ok'
+  // Spare cards need their data before they can be offered.
+  const owned = Object.keys(state.owned).map(k => state.collection?.[k] ?? { name: k })
+  const refs = owned.map(c => printKey(c.name, c.set, c.cn)).join()
+  useEffect(() => { void ctx.need(owned) }, [refs, ctx.need]) // eslint-disable-line react-hooks/exhaustive-deps
   const size = deckCount(deck)
   const open = Math.max(0, DECK_SIZE - size)
   const options = extras(state, deck, ok)
@@ -34,6 +39,7 @@ export function ExportSheet({ ctx, deck, close }: { ctx: Ctx; deck: Deck; close:
   ]
   const added = !open || fill === 'none' ? []
     : fill === 'cheapest' ? fillCheapest(state, deck, infoOf, ok)
+    : fill === 'best' ? fillFrom(state, deck, infoOf, ok, bestPlan(state, deck, infoOf, ok).picks)
     : fill === 'random' ? random
     : chosen
   const count = size + added.reduce((n, e) => n + e.qty, 0)

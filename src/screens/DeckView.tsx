@@ -66,13 +66,13 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         {unpriced > 0 && <small> · {unpriced} {unpriced === 1 ? 'card' : 'cards'} without a price left out</small>}
       </p>
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
-      {!full && <p><a href={`#/deck/${deck.id}/fill`}>Fill from collection ›</a> · <a href={`#/deck/${deck.id}/finish`}>Cheapest way to finish ›</a></p>}
+      {!full && <p><a href={`#/deck/${deck.id}/fill`}>Fill from collection ›</a> · <a href={`#/deck/${deck.id}/finish`}>Finish the deck ›</a></p>}
       <div className="actions">
         <button onClick={() => { setNote(''); setLands(true) }}>Optimize basic lands…</button>
         <button onClick={() => setExporting(true)}>Export…</button>
       </div>
       <AddCard ctx={ctx} deck={deck} />
-      <p><a href={`#/deck/${deck.id}/suggest`}>Suggested cards ›</a> · <a href={`#/deck/${deck.id}/tokens`}>Tokens ›</a></p>
+      <p>{full && <><a href={`#/deck/${deck.id}/suggest`}>Worth considering ›</a> · </>}<a href={`#/deck/${deck.id}/tokens`}>Tokens ›</a></p>
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'deck'} onClick={() => setTab('deck')}>Deck {deckCount(deck)}</button>
         <button role="tab" aria-selected={tab === 'wish'} onClick={() => setTab('wish')}>Wishlist {wishlistCount(deck)}</button>
@@ -116,7 +116,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       {!listed.some(match) && (
         <p className="muted">
           {wanted ? `Nothing here matches “${query.trim()}”.`
-            : tab === 'deck' ? 'No cards in this deck yet.' : 'Nothing on the wishlist. Add cards above or from Suggested cards.'}
+            : tab === 'deck' ? 'No cards in this deck yet.' : 'Nothing on the wishlist. Add cards above.'}
         </p>
       )}
       {exporting && <ExportSheet ctx={ctx} deck={deck} close={() => setExporting(false)} />}

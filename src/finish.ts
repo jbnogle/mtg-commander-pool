@@ -1,7 +1,12 @@
 // Cheapest way to fill a deck to 100 from its pool, within category targets and a creature cap.
 import { DECK_SIZE, Deck, DeckCard, State, freeCopies, holders, key } from './model'
 
-export interface Facts { price: number | null; creature: boolean }
+export interface Facts { price: number | null; creature: boolean; score?: number }
+export interface Options {
+  by?: 'price' | 'score' // cheapest first (default), or highest score first
+  extra?: DeckCard[] // spare collection cards that may also be used; they don't shape the targets
+  maxPrice?: number // most to pay for any one card
+}
 export interface Pick { card: DeckCard; qty: number; price: number | null; owned: boolean }
 
 export interface Plan {
@@ -47,7 +52,7 @@ export function defaultTargets(deck: Deck): Record<string, number> {
   return targets
 }
 
-export function plan(s: State, deck: Deck, facts: (c: DeckCard) => Facts): Plan {
+export function plan(s: State, deck: Deck, facts: (c: DeckCard) => Facts, options: Options = {}): Plan {
   const targets = { ...defaultTargets(deck), ...deck.targets }
   const poolSize = deck.cards.reduce((n, c) => n + c.qty, 0)
   const poolCreatures = deck.cards.reduce((n, c) => n + (facts(c).creature ? c.qty : 0), 0)
@@ -66,16 +71,19 @@ export function plan(s: State, deck: Deck, facts: (c: DeckCard) => Facts): Plan 
 
   // One entry per copy that could still go in.
   const units: { card: DeckCard; price: number | null; owned: boolean; used: boolean }[] = []
-  for (const c of deck.cards) {
+  for (const c of [...deck.cards, ...(options.extra ?? [])]) {
     const open = c.qty - c.inDeck
     const free = Math.min(open, freeCopies(s, c.name))
     for (let i = 0; i < free; i++) units.push({ card: c, price: 0, owned: true, used: false })
     // Cards sitting in another deck are left where they are.
     if (holders(s, c.name, deck.id).length) continue
-    for (let i = free; i < open; i++) units.push({ card: c, price: facts(c).price, owned: false, used: false })
+    const price = facts(c).price
+    if (options.maxPrice != null && (price == null || price > options.maxPrice)) continue
+    for (let i = free; i < open; i++) units.push({ card: c, price, owned: false, used: false })
   }
   const rank = (u: (typeof units)[number]) => (u.owned ? -1 : u.price ?? Number.MAX_VALUE)
-  units.sort((a, b) => rank(a) - rank(b) || key(a.card.name).localeCompare(key(b.card.name)))
+  const score = (u: (typeof units)[number]) => (options.by === 'score' ? facts(u.card).score ?? 0 : 0)
+  units.sort((a, b) => score(b) - score(a) || rank(a) - rank(b) || key(a.card.name).localeCompare(key(b.card.name)))
 
   const picked = new Map<string, Pick>()
   const fill = (withinTarget: boolean, withinCreatures: boolean) => {

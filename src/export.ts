@@ -1,5 +1,5 @@
 // Turning a deck into a text list, optionally topped up to 100. Nothing here changes the deck.
-import { plan } from './finish'
+import { Pick, plan } from './finish'
 import { BASICS, defaultLands, planLands, split } from './lands'
 import { DECK_SIZE, Deck, Owned, State, copyLimit, deckCount, findCard, freeCopies, isBasic, isCommander, key } from './model'
 import { Info } from './scryfall'
@@ -74,23 +74,28 @@ export function basicLands(s: State, deck: Deck, infoOf: InfoOf, count: number):
 const openSpots = (deck: Deck) => Math.max(0, DECK_SIZE - deckCount(deck))
 const total = (entries: Entry[]) => entries.reduce((n, e) => n + e.qty, 0)
 
-/** The cheapest way to finish, then anything spare, then basics. */
-export function fillCheapest(s: State, deck: Deck, infoOf: InfoOf, ok: (c: Owned) => boolean): Entry[] {
-  const usable = { ...deck, cards: deck.cards.map(c => (c.qty > c.inDeck && !ok(c) ? { ...c, qty: c.inDeck } : c)) }
-  const picks = plan(s, usable, c => ({
-    price: infoOf(c)?.price ?? null,
-    creature: infoOf(c)?.typeLine.split(' // ')[0].includes('Creature') ?? false,
-  })).picks
+/** The planned picks, then anything spare, then basics. */
+export function fillFrom(s: State, deck: Deck, infoOf: InfoOf, ok: (c: Owned) => boolean, picks: Pick[]): Entry[] {
   const out: Entry[] = picks.map(p => ({ name: p.card.name, set: p.card.set, cn: p.card.cn, category: p.card.category, qty: p.qty }))
   let left = openSpots(deck) - total(out)
   for (const e of extras(s, deck, ok)) {
     if (left <= 0) break
+    if (out.some(o => key(o.name) === key(e.name))) continue
     if (findCard(deck, e.name)?.qty! > findCard(deck, e.name)?.inDeck!) continue // the plan already covered the wishlist
     const qty = Math.min(e.qty, left)
     out.push({ ...e, qty })
     left -= qty
   }
   return [...out, ...basicLands(s, deck, infoOf, left)]
+}
+
+export function fillCheapest(s: State, deck: Deck, infoOf: InfoOf, ok: (c: Owned) => boolean): Entry[] {
+  const usable = { ...deck, cards: deck.cards.map(c => (c.qty > c.inDeck && !ok(c) ? { ...c, qty: c.inDeck } : c)) }
+  const picks = plan(s, usable, c => ({
+    price: infoOf(c)?.price ?? null,
+    creature: infoOf(c)?.typeLine.split(' // ')[0].includes('Creature') ?? false,
+  })).picks
+  return fillFrom(s, deck, infoOf, ok, picks)
 }
 
 /** A random draw from the wishlist and spare cards, keeping a sensible number of lands. */
