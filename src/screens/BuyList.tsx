@@ -86,7 +86,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
           {sort === 'set' && (i === 0 || setOf(l) !== setOf(lines[i - 1])) && <h3>{setOf(l)}</h3>}
         <div className="line" style={colorStyle(info(l)?.colors)}>
           <button className="peek" onClick={() => setOpen(l.name)}>
-            <span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{sort === 'set' && cnOf(l) ? `#${cnOf(l)} · ` : ''}{l.decks.join(', ')}{sort === 'set' && l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
+            <span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{sort === 'set' && cnOf(l) ? `#${cnOf(l)} · ` : ''}{l.decks.join(', ')}{l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
             <small>{money(l.price)}</small>
           </button>
           <button onClick={() => got(l.name)}>Got it</button>
