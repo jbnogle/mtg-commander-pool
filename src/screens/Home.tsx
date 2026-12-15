@@ -40,8 +40,13 @@ export function Home({ ctx }: { ctx: Ctx }) {
 function Import({ ctx, close }: { ctx: Ctx; close: () => void }) {
   const [name, setName] = useState('')
   const [text, setText] = useState('')
-  const [separate, setSeparate] = useState(false)
-  const { lines, skipped } = parseExport(text)
+  const [ownAll, setOwnAll] = useState(false)
+  const [chosen, setSeparate] = useState<boolean | null>(null)
+  const parsed = parseExport(text)
+  const { skipped } = parsed
+  const lines = ownAll ? parsed.lines.map(l => ({ ...l, have: true })) : parsed.lines
+  // A list you own outright, like a new precon, is usually its own set of physical cards.
+  const separate = chosen ?? ownAll
   const total = lines.reduce((n, l) => n + l.qty, 0)
   const have = lines.filter(l => l.have).reduce((n, l) => n + l.qty, 0)
   const overlap = lines.filter(l => l.have && !isBasic(l.name) && ctx.state.owned[key(l.name)])
@@ -59,12 +64,16 @@ function Import({ ctx, close }: { ctx: Ctx; close: () => void }) {
       <p className="muted">In Archidekt, export the deck as text with categories and color tags, then paste it here. Cards tagged “Have” are marked as owned.</p>
       <input placeholder="Deck name" value={name} onChange={e => setName(e.target.value)} />
       <textarea rows={8} placeholder="1x Sol Ring (trc) 499 [Ramp] ^Have,#37d67a^" value={text} onChange={e => setText(e.target.value)} />
-      {lines.length > 0 && <p>{total} cards · {have} tagged Have{commander ? ` · Commander: ${commander}` : ''}</p>}
+      {lines.length > 0 && <p>{total} cards · {have} marked owned{commander ? ` · Commander: ${commander}` : ''}</p>}
       {skipped.length > 0 && <p className="warn">Skipped {skipped.length} line(s): {skipped.slice(0, 3).join(' | ')}</p>}
+      <label className="check">
+        <input type="checkbox" checked={ownAll} onChange={e => { setOwnAll(e.target.checked); setSeparate(null) }} />
+        <span>I own all of these cards</span>
+      </label>
       {overlap.length > 0 && (
         <label className="check">
           <input type="checkbox" checked={separate} onChange={e => setSeparate(e.target.checked)} />
-          <span>{overlap.length} Have card(s) are already in your collection. Check this if these are separate physical copies.</span>
+          <span>{overlap.length} of these card(s) are already in your collection. Check this if these are separate physical copies.</span>
         </label>
       )}
       <div className="row">
