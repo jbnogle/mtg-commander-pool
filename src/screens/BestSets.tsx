@@ -8,7 +8,7 @@ import { DeckToken } from '../tokens'
 import { TokenRow, setList } from './TokenRow'
 
 interface Props {
-  items: { name: string; qty: number; colors?: string[] }[]
+  items: { name: string; qty: number; category?: string; colors?: string[] }[]
   onGot: (name: string) => void
   tokens?: { needed: DeckToken[]; prints: Record<string, { list: Print[] }>; gotToken: (key: string) => void }
 }
@@ -75,7 +75,7 @@ export function BestSets({ items, onGot, tokens }: Props) {
                 <span>
                   {qty(c.name) > 1 ? `${qty(c.name)}× ` : ''}{c.name}
                   <i>
-                    #{c.print.cn}
+                    #{c.print.cn}{items.find(i => i.name === c.name)?.category && ` (${items.find(i => i.name === c.name)!.category})`}
                     {c.alsoIn.length === 0 ? ' · Unique' : ` · Multi-set: also ${c.alsoIn.slice(0, 4).join(', ').toUpperCase()}`}
                     {c.alsoIn.length > 4 && ` +${c.alsoIn.length - 4}`}
                   </i>

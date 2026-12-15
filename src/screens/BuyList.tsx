@@ -80,13 +80,13 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         <button className={sort === 'best' ? 'on' : ''} onClick={() => setSort('best')}>Best sets</button>
         {lines.length > 0 && <button onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>}
       </div>
-      {sort === 'best' && (lines.length > 0 || neededTokens.length > 0) && <BestSets key={`${deckId}|${perDeck}`} items={lines.map(l => ({ ...l, colors: info(l)?.colors }))} onGot={got} tokens={{ ...tokens, needed: neededTokens }} />}
+      {sort === 'best' && (lines.length > 0 || neededTokens.length > 0) && <BestSets key={`${deckId}|${perDeck}`} items={lines.map(l => ({ ...l, category: l.categories?.join(', '), colors: info(l)?.colors }))} onGot={got} tokens={{ ...tokens, needed: neededTokens }} />}
       {sort !== 'best' && lines.map((l, i) => (
         <Fragment key={key(l.name)}>
           {sort === 'set' && (i === 0 || setOf(l) !== setOf(lines[i - 1])) && <h3>{setOf(l)}</h3>}
         <div className="line" style={colorStyle(info(l)?.colors)}>
           <button className="peek" onClick={() => setOpen(l.name)}>
-            <span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{sort === 'set' && cnOf(l) ? `#${cnOf(l)} · ` : ''}{l.decks.join(', ')}</i></span>
+            <span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{sort === 'set' && cnOf(l) ? `#${cnOf(l)} · ` : ''}{l.decks.join(', ')}{sort === 'set' && l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
             <small>{money(l.price)}</small>
           </button>
           <button onClick={() => got(l.name)}>Got it</button>

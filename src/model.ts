@@ -310,7 +310,7 @@ export const removeFromPool = (s: State, deckId: string, name: string) =>
     if (key(d.commander) === key(name)) d.commander = ''
   })
 
-export interface BuyLine { name: string; qty: number; decks: string[]; set?: string; cn?: string }
+export interface BuyLine { name: string; qty: number; decks: string[]; categories?: string[]; set?: string; cn?: string }
 
 /** What to buy. By default one owned copy serves every deck. */
 export function buyList(s: State, perDeckCopies: boolean): BuyLine[] {
@@ -320,8 +320,9 @@ export function buyList(s: State, perDeckCopies: boolean): BuyLine[] {
       if (unlimited(s, c.name)) continue
       const k = key(c.name)
       const line = lines.get(k) ??
-        { name: c.name, qty: 0, decks: [], set: c.set, cn: c.cn, most: 0, total: 0 }
+        { name: c.name, qty: 0, decks: [], categories: [], set: c.set, cn: c.cn, most: 0, total: 0 }
       line.decks.push(d.name)
+      if (!line.categories!.includes(c.category)) line.categories!.push(c.category)
       line.most = Math.max(line.most, c.qty)
       line.total += c.qty
       lines.set(k, line)

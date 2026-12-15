@@ -45,7 +45,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const line = (x: (typeof p.picks)[number]) => (
     <div className="line" style={colorStyle(info(x.card)?.colors)} key={key(x.card.name) + x.owned}>
       <button className="peek" onClick={() => setOpen(x.card.name)}>
-        <span>{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{group === 'set' && !x.owned && collectorNumber(x.card, info(x.card)) ? `#${collectorNumber(x.card, info(x.card))} · ` : ''}{x.card.category}{best && reasons(info(x.card), themes).length > 0 ? ` · ${reasons(info(x.card), themes).join(', ')}` : ''}</i></span>
+        <span>{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{group === 'set' && !x.owned && collectorNumber(x.card, info(x.card)) ? `#${collectorNumber(x.card, info(x.card))} · ` : ''}{group === 'set' ? `(${x.card.category})` : x.card.category}{best && reasons(info(x.card), themes).length > 0 ? ` · ${reasons(info(x.card), themes).join(', ')}` : ''}</i></span>
         <small>{x.owned ? 'Owned' : money(x.price)}</small>
       </button>
       {x.owned
@@ -122,7 +122,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         </div>
       )}
       {group === 'best' && buy.length > 0 && (
-        <BestSets items={buy.map(x => ({ name: x.card.name, qty: x.qty, colors: info(x.card)?.colors }))}
+        <BestSets items={buy.map(x => ({ name: x.card.name, qty: x.qty, category: x.card.category, colors: info(x.card)?.colors }))}
           onGot={name => ctx.acquire(deck.id, name)} />
       )}
       {group !== 'best' && sorted.map((x, i) => (
