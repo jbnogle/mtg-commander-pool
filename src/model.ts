@@ -9,6 +9,7 @@ export interface DeckCard {
   cn?: string
   category: string
   borrowed?: boolean // filled in from the collection rather than picked for this deck
+  starred?: boolean // most wanted for this deck
   extra?: number // basic lands added as fillers on top of the ones picked
 }
 
@@ -297,6 +298,16 @@ export const updateCard = (s: State, deckId: string, name: string, patch: Partia
     if (patch.category) {
       remember(n, c)
       n.collection![key(name)].category = patch.category
+    }
+  })
+
+/** Star or unstar a card, in one deck or in every deck that wants it. */
+export const setStar = (s: State, name: string, starred: boolean, deckId?: string) =>
+  change(s, n => {
+    for (const d of n.decks) {
+      if (deckId && d.id !== deckId) continue
+      const c = findCard(d, name)
+      if (c && c.qty > c.inDeck) c.starred = starred || undefined
     }
   })
 

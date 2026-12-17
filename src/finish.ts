@@ -83,7 +83,8 @@ export function plan(s: State, deck: Deck, facts: (c: DeckCard) => Facts, option
   }
   const rank = (u: (typeof units)[number]) => (u.owned ? -1 : u.price ?? Number.MAX_VALUE)
   const score = (u: (typeof units)[number]) => (options.by === 'score' ? facts(u.card).score ?? 0 : 0)
-  units.sort((a, b) => score(b) - score(a) || rank(a) - rank(b) || key(a.card.name).localeCompare(key(b.card.name)))
+  const star = (u: (typeof units)[number]) => (u.card.starred ? 1 : 0)
+  units.sort((a, b) => star(b) - star(a) || score(b) - score(a) || rank(a) - rank(b) || key(a.card.name).localeCompare(key(b.card.name)))
 
   const picked = new Map<string, Pick>()
   const fill = (withinTarget: boolean, withinCreatures: boolean) => {

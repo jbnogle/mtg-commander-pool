@@ -110,3 +110,5 @@ nav a.on { color: var(--accent); font-weight: 600; }
 textarea[readonly] { font-size: .85rem; }
 
 .value { margin: -8px 0 12px; }
+
+.line button.star { min-height: 0; padding: 4px 8px; border: 0; background: none; font-size: 1.3rem; line-height: 1; color: var(--warn); }

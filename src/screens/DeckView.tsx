@@ -2,7 +2,7 @@ import { SearchInput } from './SearchInput'
 import { colorStyle } from './colors'
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
-import { DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, findDeck, freeCopies, holders, key, wishlistCount } from '../model'
+import { setStar, DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, findDeck, freeCopies, holders, key, wishlistCount } from '../model'
 import { printKey } from '../scryfall'
 import { OFF_COLOR } from '../legal'
 import { CardSearch } from './CardSearch'
@@ -87,7 +87,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       </div>
       {categories.map(cat => {
         const all = listed.filter(c => c.category === cat)
-        const shown = all.filter(match).sort((a, b) => a.name.localeCompare(b.name))
+        const shown = all.filter(match).sort((a, b) => Number(!!b.starred) - Number(!!a.starred) || a.name.localeCompare(b.name))
         if (!shown.length) return null
         return (
           <section key={cat}>
@@ -109,6 +109,10 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
                       {money(info(c)?.price)}
                     </small>
                   </button>
+                  {tab === 'wish' && (
+                    <button className="star" aria-pressed={!!c.starred} aria-label={`${c.starred ? 'Unstar' : 'Star'} ${c.name}`}
+                      onClick={() => ctx.update(setStar(ctx.state, c.name, !c.starred, deck.id))}>{c.starred ? '★' : '☆'}</button>
+                  )}
                   {act?.button && <button className="act" aria-label={`${act.button}: ${c.name}`} onClick={act.run}>{act.button}</button>}
                 </div>
               )

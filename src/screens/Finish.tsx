@@ -45,7 +45,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const line = (x: (typeof p.picks)[number]) => (
     <div className="line" style={colorStyle(info(x.card)?.colors)} key={key(x.card.name) + x.owned}>
       <button className="peek" onClick={() => setOpen(x.card.name)}>
-        <span>{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{group === 'set' && !x.owned && collectorNumber(x.card, info(x.card)) ? `#${collectorNumber(x.card, info(x.card))} · ` : ''}{group === 'set' ? `(${x.card.category})` : x.card.category}{best && reasons(info(x.card), themes).length > 0 ? ` · ${reasons(info(x.card), themes).join(', ')}` : ''}</i></span>
+        <span>{x.card.starred ? '★ ' : ''}{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{group === 'set' && !x.owned && collectorNumber(x.card, info(x.card)) ? `#${collectorNumber(x.card, info(x.card))} · ` : ''}{group === 'set' ? `(${x.card.category})` : x.card.category}{best && reasons(info(x.card), themes).length > 0 ? ` · ${reasons(info(x.card), themes).join(', ')}` : ''}</i></span>
         <small>{x.owned ? 'Owned' : money(x.price)}</small>
       </button>
       {x.owned

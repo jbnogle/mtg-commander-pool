@@ -1,7 +1,7 @@
 import { colorStyle } from './colors'
 import { Fragment, useEffect, useState } from 'react'
 import { Ctx } from '../App'
-import { buyList, forDeck, key, findCard } from '../model'
+import { setStar, buyList, forDeck, key, findCard } from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
@@ -11,7 +11,7 @@ import { useNeededTokens } from './tokenHooks'
 import { bySet, collectorNumber, setLabel } from './sets'
 
 export function BuyList({ ctx }: { ctx: Ctx }) {
-  const { state, cache, need } = ctx
+  const { state, cache, need, update } = ctx
   const [perDeck, setPerDeck] = useState(false)
   const [sort, setSort] = useState<'price' | 'name' | 'set' | 'best'>('price')
   const [copied, setCopied] = useState(false)
@@ -22,12 +22,14 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
   const tokens = useNeededTokens(ctx, only ? [only] : state.decks)
   const neededTokens = showTokens ? tokens.needed : []
   const everything = buyList(state, perDeck)
-  const lines = (only ? forDeck(everything, only) : everything).map(l => ({ ...l, price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
+  const starOf = (name: string) => state.decks.some(d => (!only || d.id === only.id) && findCard(d, name)?.starred)
+  const lines = (only ? forDeck(everything, only) : everything).map(l => ({ ...l, starred: starOf(l.name), price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
   lines.sort((a, b) => (sort === 'price' ? (b.price ?? -1) - (a.price ?? -1) : 0) || a.name.localeCompare(b.name))
   const info = (l: { name: string; set?: string; cn?: string }) => cache[printKey(l.name, l.set, l.cn)]
   const setOf = (l: (typeof lines)[number]) => setLabel(l, info(l))
   const cnOf = (l: (typeof lines)[number]) => collectorNumber(l, info(l))
   if (sort === 'set') lines.sort(bySet(info))
+  else lines.sort((a, b) => Number(b.starred) - Number(a.starred))
   const total = lines.reduce((n, l) => n + (l.price ?? 0) * l.qty, 0)
   const unpriced = lines.filter(l => l.price == null).length
 
@@ -86,9 +88,11 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
           {sort === 'set' && (i === 0 || setOf(l) !== setOf(lines[i - 1])) && <h3>{setOf(l)}</h3>}
         <div className="line" style={colorStyle(info(l)?.colors)}>
           <button className="peek" onClick={() => setOpen(l.name)}>
-            <span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{sort === 'set' && cnOf(l) ? `#${cnOf(l)} · ` : ''}{l.decks.join(', ')}{l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
+            <span>{l.starred ? '★ ' : ''}{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{sort === 'set' && cnOf(l) ? `#${cnOf(l)} · ` : ''}{l.decks.join(', ')}{l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
             <small>{money(l.price)}</small>
           </button>
+          <button className="star" aria-pressed={l.starred} aria-label={`${l.starred ? 'Unstar' : 'Star'} ${l.name}`}
+            onClick={() => update(setStar(state, l.name, !l.starred, only?.id))}>{l.starred ? '★' : '☆'}</button>
           <button onClick={() => got(l.name)}>Got it</button>
         </div>
         </Fragment>
