@@ -2,7 +2,7 @@ import { colorStyle } from './colors'
 import { Fragment, useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { plan } from '../finish'
-import { DECK_SIZE, Deck, DeckCard, key } from '../model'
+import { DECK_SIZE, Deck, DeckCard, key, setStar } from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
@@ -48,6 +48,8 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         <span>{x.card.starred ? '★ ' : ''}{x.qty > 1 ? `${x.qty}× ` : ''}{x.card.name}<i>{group === 'set' && !x.owned && collectorNumber(x.card, info(x.card)) ? `#${collectorNumber(x.card, info(x.card))} · ` : ''}{group === 'set' ? `(${x.card.category})` : x.card.category}{best && reasons(info(x.card), themes).length > 0 ? ` · ${reasons(info(x.card), themes).join(', ')}` : ''}</i></span>
         <small>{x.owned ? 'Owned' : money(x.price)}</small>
       </button>
+      <button className="star" aria-pressed={!!x.card.starred} aria-label={`${x.card.starred ? 'Unstar' : 'Star'} ${x.card.name}`}
+        onClick={() => update(setStar(state, x.card.name, !x.card.starred, deck.id))}>{x.card.starred ? '★' : '☆'}</button>
       {x.owned
         ? <button aria-label={`Add ${x.card.name}`} onClick={() => ctx.place(deck.id, { kind: 'add', card: x.card })}>Add</button>
         : <button onClick={() => ctx.acquire(deck.id, x.card.name)}>Got it</button>}
@@ -122,7 +124,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         </div>
       )}
       {group === 'best' && buy.length > 0 && (
-        <BestSets items={buy.map(x => ({ name: x.card.name, qty: x.qty, category: x.card.category, colors: info(x.card)?.colors }))}
+        <BestSets onStar={(name, starred) => update(setStar(state, name, starred, deck.id))} items={buy.map(x => ({ name: x.card.name, qty: x.qty, starred: x.card.starred, category: x.card.category, colors: info(x.card)?.colors }))}
           onGot={name => ctx.acquire(deck.id, name)} />
       )}
       {group !== 'best' && sorted.map((x, i) => (

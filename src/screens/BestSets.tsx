@@ -8,12 +8,13 @@ import { DeckToken } from '../tokens'
 import { TokenRow, setList } from './TokenRow'
 
 interface Props {
-  items: { name: string; qty: number; category?: string; colors?: string[] }[]
+  items: { name: string; qty: number; starred?: boolean; category?: string; colors?: string[] }[]
   onGot: (name: string) => void
+  onStar: (name: string, starred: boolean) => void
   tokens?: { needed: DeckToken[]; prints: Record<string, { list: Print[] }>; gotToken: (key: string) => void }
 }
 
-export function BestSets({ items, onGot, tokens }: Props) {
+export function BestSets({ items, onGot, onStar, tokens }: Props) {
   const [prints, setPrints] = useState<Prints>(loadPrints)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -73,7 +74,7 @@ export function BestSets({ items, onGot, tokens }: Props) {
             <div className="line" style={colorStyle(items.find(i => i.name === c.name)?.colors)} key={key(c.name)}>
               <button className="peek" onClick={() => setOpen(c)}>
                 <span>
-                  {qty(c.name) > 1 ? `${qty(c.name)}× ` : ''}{c.name}
+                  {items.find(i => i.name === c.name)?.starred ? '★ ' : ''}{qty(c.name) > 1 ? `${qty(c.name)}× ` : ''}{c.name}
                   <i>
                     #{c.print.cn}{items.find(i => i.name === c.name)?.category && ` (${items.find(i => i.name === c.name)!.category})`}
                     {c.alsoIn.length === 0 ? ' · Unique' : ` · Multi-set: also ${c.alsoIn.slice(0, 4).join(', ').toUpperCase()}`}
@@ -82,6 +83,11 @@ export function BestSets({ items, onGot, tokens }: Props) {
                 </span>
                 <small>{money(c.print.price)}</small>
               </button>
+              {(() => {
+                const starred = !!items.find(i => i.name === c.name)?.starred
+                return <button className="star" aria-pressed={starred} aria-label={`${starred ? 'Unstar' : 'Star'} ${c.name}`}
+                  onClick={() => onStar(c.name, !starred)}>{starred ? '★' : '☆'}</button>
+              })()}
               <button onClick={() => onGot(c.name)}>Got it</button>
             </div>
           ))}

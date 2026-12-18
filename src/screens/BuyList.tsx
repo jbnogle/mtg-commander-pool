@@ -82,7 +82,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         <button className={sort === 'best' ? 'on' : ''} onClick={() => setSort('best')}>Best sets</button>
         {lines.length > 0 && <button onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>}
       </div>
-      {sort === 'best' && (lines.length > 0 || neededTokens.length > 0) && <BestSets key={`${deckId}|${perDeck}`} items={lines.map(l => ({ ...l, category: l.categories?.join(', '), colors: info(l)?.colors }))} onGot={got} tokens={{ ...tokens, needed: neededTokens }} />}
+      {sort === 'best' && (lines.length > 0 || neededTokens.length > 0) && <BestSets key={`${deckId}|${perDeck}`} items={lines.map(l => ({ ...l, category: l.categories?.join(', '), colors: info(l)?.colors }))} onGot={got} onStar={(name, starred) => update(setStar(state, name, starred, only?.id))} tokens={{ ...tokens, needed: neededTokens }} />}
       {sort !== 'best' && lines.map((l, i) => (
         <Fragment key={key(l.name)}>
           {sort === 'set' && (i === 0 || setOf(l) !== setOf(lines[i - 1])) && <h3>{setOf(l)}</h3>}
