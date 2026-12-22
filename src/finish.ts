@@ -87,10 +87,10 @@ export function plan(s: State, deck: Deck, facts: (c: DeckCard) => Facts, option
   units.sort((a, b) => star(b) - star(a) || score(b) - score(a) || rank(a) - rank(b) || key(a.card.name).localeCompare(key(b.card.name)))
 
   const picked = new Map<string, Pick>()
-  const fill = (withinTarget: boolean, withinCreatures: boolean) => {
+  const fill = (withinTarget: boolean, withinCreatures: boolean, starredOnly = false) => {
     for (const u of units) {
       if (size >= DECK_SIZE) return
-      if (u.used) continue
+      if (u.used || (starredOnly && !u.card.starred)) continue
       if (withinTarget && (counts[u.card.category] ?? 0) >= (targets[u.card.category] ?? 0)) continue
       if (withinCreatures && facts(u.card).creature && creatures >= maxCreatures) continue
       u.used = true
@@ -101,6 +101,7 @@ export function plan(s: State, deck: Deck, facts: (c: DeckCard) => Facts, option
       picked.set(k, pick)
     }
   }
+  fill(false, false, true) // starred cards are most wanted, so they skip the balance limits
   fill(true, true)
   fill(false, true) // targets give way before the creature cap does
   fill(false, false)

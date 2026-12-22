@@ -20,4 +20,9 @@ describe('stars', () => {
     expect(setStar(state, 'Pricey', true).decks[1].cards[0].starred).toBe(true)
     expect(setStar(setStar(state, 'Pricey', true), 'Pricey', false).decks[0].cards[3].starred).toBeUndefined()
   })
+  it('lets a starred card past a full category', () => {
+    const tight: Deck = { ...deck, targets: { Spell: 0, Land: 0 } }
+    const next = setStar({ ...state, decks: [tight] }, 'Pricey', true, 'd')
+    expect(plan(next, next.decks[0], price, { by: 'score' }).picks.map(p => p.card.name)).toContain('Pricey')
+  })
 })
