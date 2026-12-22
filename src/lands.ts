@@ -19,6 +19,18 @@ export function pips(cost: string): Record<string, number> {
   return out
 }
 
+/** Colors a land can make: its basic land types, and what its text says it adds. */
+export function landColors(info: Info, identity?: string[]): string[] {
+  const out = new Set<string>()
+  const front = info.typeLine.split(' // ')[0]
+  for (const c of WUBRG) if (front.includes(BASICS[c])) out.add(c)
+  for (const [, clause] of (info.text ?? '').matchAll(/\badds? ([^.\n]*)/gi)) {
+    for (const c of WUBRG) if (clause.includes(`{${c}}`)) out.add(c)
+    if (/any (one )?(color|type)/i.test(clause)) for (const c of identity?.length ? identity : WUBRG) out.add(c)
+  }
+  return [...out]
+}
+
 /** Share out `total` in proportion to `weights`; every weighted color gets at least one if there's room. */
 export function split(total: number, weights: Record<string, number>): Record<string, number> {
   const colors = Object.keys(weights).filter(c => weights[c] > 0)
@@ -55,6 +67,7 @@ export interface LandPlan {
   total: number
   lines: { name: string; from: number; to: number }[]
   nonbasic: number // other lands already in the deck, left alone
+  sources: Record<string, number> // other lands in the deck that make each color
   weights: Record<string, number> // share of colored mana, 0 to 1
   estimated: number // cards still to come that were estimated
   source: 'wishlist' | 'deck'
@@ -98,7 +111,17 @@ export function planLands(s: State, deck: Deck, infoOf: (c: Owned) => Info | und
   const inDeck = deck.cards.reduce((n, c) => n + c.inDeck, 0)
   const basicsNow = deck.cards.filter(c => isBasic(c.name)).reduce((n, c) => n + c.inDeck, 0)
   const wanted = Math.max(0, total - nonbasic)
-  const goal = split(Math.min(wanted, DECK_SIZE - (inDeck - basicsNow)), mana)
+
+  // Lands already in the deck cover colors too, so the basics only make up what's left.
+  const sources: Record<string, number> = {}
+  for (const c of deck.cards) {
+    const i = infoOf(c)
+    if (isBasic(c.name) || !isLandCard(i)) continue
+    for (const color of landColors(i!, identity)) sources[color] = (sources[color] ?? 0) + c.inDeck
+  }
+  const gaps = Object.fromEntries(Object.entries(weights).map(([c, w]) => [c, Math.max(0, total * w - (sources[c] ?? 0))]))
+  const room = Math.min(wanted, DECK_SIZE - (inDeck - basicsNow))
+  const goal = split(room, Object.values(gaps).some(g => g > 0) ? gaps : mana)
 
   // Keep the basics already used for a color (snow-covered ones too).
   const names = new Set(deck.cards.filter(c => isBasic(c.name)).map(c => c.name))
@@ -118,7 +141,7 @@ export function planLands(s: State, deck: Deck, infoOf: (c: Owned) => Info | und
   const placed = lines.reduce((n, l) => n + l.to, 0)
 
   return {
-    total, lines: lines.sort((a, b) => a.name.localeCompare(b.name)), nonbasic, weights, estimated,
+    total, lines: lines.sort((a, b) => a.name.localeCompare(b.name)), nonbasic, sources, weights, estimated,
     source: coming.cards ? 'wishlist' : 'deck', cards: inDeck - basicsNow + placed, short: wanted - placed, missing,
   }
 }

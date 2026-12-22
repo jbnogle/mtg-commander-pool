@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyLands, pips, planLands, split } from './lands'
+import { applyLands, landColors, pips, planLands, split } from './lands'
 import { Deck, Owned, State, deckCount } from './model'
 import { Info } from './scryfall'
 
@@ -39,5 +39,23 @@ describe('basic lands', () => {
     const full = state([card('Boss', 1), card('Elf', 90), card('Forest', 9)])
     const p = planLands(full, full.decks[0], infoOf, 37)
     expect([p.cards, p.short]).toEqual([100, 28])
+  })
+})
+
+describe('nonbasic lands', () => {
+  it('reads the colors a land makes', () => {
+    expect(landColors({ ...info('Land — Forest Island') } as Info).sort()).toEqual(['G', 'U'])
+    expect(landColors({ ...info('Land'), text: '{T}: Add {B} or {G}.' } as Info).sort()).toEqual(['B', 'G'])
+    expect(landColors({ ...info('Land'), text: '{T}: Add one mana of any color in your commander\'s color identity.' } as Info, ['B', 'G']).sort()).toEqual(['B', 'G'])
+    expect(landColors(info('Land'))).toEqual([])
+  })
+  it('asks for fewer basics of a color the other lands make', () => {
+    const base = state([card('Boss', 1), card('Elf', 1), card('Imp', 1), card('Forest', 3), card('Swamp', 3)])
+    const withDuals = state([...base.decks[0].cards, card('Tower', 1)])
+    const make = (st: State, text?: string) => planLands(st, st.decks[0], c => (c.name === 'Tower' ? ({ ...info('Land'), text } as Info) : infos[c.name]), 8)
+    const plain = make(base), duals = make(withDuals, '{T}: Add {G}.')
+    const forests = (p: ReturnType<typeof make>) => p.lines.find(x => x.name === 'Forest')!.to
+    expect(duals.sources).toEqual({ G: 1 })
+    expect(forests(duals)).toBeLessThan(forests(plain))
   })
 })

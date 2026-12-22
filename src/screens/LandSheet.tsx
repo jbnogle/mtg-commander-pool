@@ -31,6 +31,7 @@ export function LandSheet({ ctx, deck, close }: { ctx: Ctx; deck: Deck; close: (
         ))}
         <p>
           Deck {deckCount(deck)} → <strong>{plan.cards}</strong> of {DECK_SIZE}.
+          {plan.nonbasic > 0 && Object.keys(plan.sources).length > 0 && ` Your other lands already make ${Object.entries(plan.sources).map(([c, n]) => `${n} ${COLOR_NAMES[c].toLowerCase()}`).join(', ')}, so fewer basics of those colors are needed.`}
           {plan.nonbasic > 0 && ` Your ${plan.nonbasic} other ${plan.nonbasic === 1 ? 'land stays' : 'lands stay'} as ${plan.nonbasic === 1 ? 'it is' : 'they are'}.`}
         </p>
         <p className="muted">
