@@ -9,6 +9,7 @@ import { Info, printKey, printings } from '../scryfall'
 import { money } from './DeckView'
 import { OFF_COLOR } from '../legal'
 import { Stepper } from './Stepper'
+import { FindSets } from './FindSets'
 
 export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; name: string; close: (note?: string) => void }) {
   const { state, update, cache } = ctx
@@ -17,6 +18,7 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
   const [hole, setHole] = useState('') // deck we just took this card from
   const [prints, setPrints] = useState<Info[] | null>(null)
   const [category, setCategory] = useState(card.category)
+  const [finding, setFinding] = useState(false)
 
   const basic = state.basicsOwned && isBasic(card.name)
   const owned = state.owned[key(card.name)] ?? 0
@@ -102,11 +104,13 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
             onBlur={() => update(updateCard(state, deck.id, name, { category: category.trim() || 'Other' }))} />
         </label>
         <div className="actions">
+          {!basic && owned === 0 && <button onClick={() => setFinding(!finding)}>Where to find it</button>}
           <button onClick={showPrints}>Change printing</button>
           <button className="danger" onClick={() => { update(removeFromPool(state, deck.id, name)); close() }}>
             {isCommander(deck, name) ? 'Remove commander' : card.inDeck > 0 ? 'Remove from deck and wishlist' : 'Remove from wishlist'}
           </button>
         </div>
+        {finding && <FindSets ctx={ctx} deck={deck} name={name} />}
         {prints && !prints.length && <p className="warn">Couldn't load printings.</p>}
         {prints?.map(p => (
           <button className="line" key={p.set + p.cn}
