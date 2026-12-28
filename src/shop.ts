@@ -122,8 +122,9 @@ export function shopLayout<T extends Line>(
         for (const p of repeatsOf(l)) put(boxes.get(p.set)!, repeat(l, p))
       }
     }
-    const ordered = [...groups].sort(([a], [b]) =>
-      tier === 'cheap' || tier === 'none' ? a.localeCompare(b) : boxRank(a) - boxRank(b) || a.localeCompare(b))
+    // Set boxes: the one holding the most of your cards first. Color boxes keep the shop's order.
+    const ordered = [...groups].sort(([a, la], [b, lb]) =>
+      tier === 'cheap' || tier === 'none' ? lb.length - la.length || a.localeCompare(b) : boxRank(a) - boxRank(b) || a.localeCompare(b))
     return [{
       tier, title: TIER_TITLES[tier], count: mine.reduce((n, l) => n + l.qty, 0),
       total: mine.reduce((n, l) => n + (l.price ?? 0) * l.qty, 0),

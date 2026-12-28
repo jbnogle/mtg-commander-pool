@@ -54,6 +54,10 @@ describe('shop layout', () => {
     const out = shopLayout([on('sol', 0.5, 'aaa'), on('ring', 0.2, 'ccc')], of, prints)
     expect(out[0].groups.map(g => g.heading)).toEqual(['AAA (AAA)', 'CCC (CCC)'])
   })
+  it('orders set boxes by how many of your cards they hold', () => {
+    const out = shopLayout([on('sol', 0.5, 'aaa'), on('elf', 0.4, 'bbb'), on('ring', 0.2, 'bbb')], of, {})
+    expect(out[0].groups.map(g => g.heading)).toEqual(['BBB (BBB)', 'AAA (AAA)'])
+  })
   it('repeats a pricier card under a cheap set shared with another cheap card', () => {
     const out = shopLayout([on('sol', 2, 'ddd'), on('elf', 0.4, 'bbb')], c => ({ ...infos[c.name], set: c.name === 'sol' ? 'ddd' : 'bbb' }), prints)
     expect(out.map(s => s.title)).toEqual(['Under $1', '$1 to $5'])
