@@ -4,6 +4,7 @@ import { Ctx } from '../App'
 import { plan } from '../finish'
 import { DECK_SIZE, Deck, DeckCard, key, setStar } from '../model'
 import { printKey } from '../scryfall'
+import { asPrinting } from '../printings'
 import { money } from './DeckView'
 import { Preview } from './Preview'
 import { BestSets } from './BestSets'
@@ -125,7 +126,12 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       )}
       {group === 'best' && buy.length > 0 && (
         <BestSets ctx={ctx} onStar={(name, starred) => update(setStar(state, name, starred, deck.id))} items={buy.map(x => ({ name: x.card.name, qty: x.qty, starred: x.card.starred, category: x.card.category, colors: info(x.card)?.colors }))}
-          onGot={name => ctx.acquire(deck.id, name)} />
+          onGot={(name, print) => {
+            const found = buy.find(x => x.card.name === name)
+            const base = found && info(found.card)
+            if (base) ctx.addInfo({ [printKey(name, print.set, print.cn)]: asPrinting(base, print) })
+            ctx.acquire(deck.id, name, print)
+          }} />
       )}
       {group !== 'best' && sorted.map((x, i) => (
         <Fragment key={key(x.card.name)}>

@@ -11,7 +11,7 @@ import { TokenRow, setList } from './TokenRow'
 interface Props {
   ctx?: Ctx
   items: { name: string; qty: number; starred?: boolean; category?: string; colors?: string[] }[]
-  onGot: (name: string) => void
+  onGot: (name: string, print: Print) => void
   onStar: (name: string, starred: boolean) => void
   tokens?: { needed: DeckToken[]; prints: Record<string, { list: Print[] }>; gotToken: (key: string) => void }
 }
@@ -90,7 +90,7 @@ export function BestSets({ ctx, items, onGot, onStar, tokens }: Props) {
                 return <button className="star" aria-pressed={starred} aria-label={`${starred ? 'Unstar' : 'Star'} ${c.name}`}
                   onClick={() => onStar(c.name, !starred)}>{starred ? '★' : '☆'}</button>
               })()}
-              <button onClick={() => onGot(c.name)}>Got it</button>
+              <button onClick={() => onGot(c.name, c.print)}>Got it</button>
             </div>
           ))}
           {tokensIn(g.set).map(({ token, print }) => (

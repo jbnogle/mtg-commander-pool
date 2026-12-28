@@ -1,6 +1,6 @@
 // Every paper printing of the cards on a shopping list, and which sets to look through first.
 import { key } from './model'
-import { searchPrintings } from './scryfall'
+import { Info, searchPrintings } from './scryfall'
 
 export interface Print {
   set: string
@@ -12,6 +12,10 @@ export interface Print {
   image: string
   url: string
 }
+/** The card's data as printed in another set. Oracle text, type and colors are the same in every printing. */
+export const asPrinting = (base: Info, p: Print): Info =>
+  ({ ...base, set: p.set, setName: p.setName, cn: p.cn, image: p.image, price: p.price, url: p.url, at: Date.now() })
+
 export type Prints = Record<string, { at: number; list: Print[] }>
 
 const CACHE = 'mtg-prints-v1'

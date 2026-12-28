@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { DECK_SIZE, Deck, Incoming, Owned, State, addFromCollection, addOwned, deckCount, findCard, findDeck, gotCopy, moveCopy } from './model'
+import { DECK_SIZE, Deck, Incoming, Owned, State, addFromCollection, addOwned, deckCount, findCard, findDeck, gotCopy, updateCard, moveCopy } from './model'
 import { Cache, Ref, fetchCards, loadCache, printKey, saveCache } from './scryfall'
 import { Fit, colorFit } from './legal'
 import { load, save } from './store'
@@ -23,7 +23,7 @@ export interface Ctx {
   need: (refs: Ref[], force?: boolean) => Promise<void>
   go: (hash: string) => void
   offline: string
-  acquire: (deckId: string, name: string) => void // a new copy, for a card this deck wants
+  acquire: (deckId: string, name: string, print?: { set: string; cn: string }) => void // a new copy, for a card this deck wants
   place: (deckId: string, incoming: Incoming) => void // an owned card into a deck, swapping if full
   fit: (deck: Deck, card: Owned) => Fit // whether the card's colors allow it in the deck
 }
@@ -96,12 +96,17 @@ export function App() {
     if (next !== state) update(next)
   }, [state, cache, tagged, update])
   const full = (deckId: string) => deckCount(findDeck(state, deckId)) >= DECK_SIZE
-  const acquire = (deckId: string, name: string) => {
+  const acquire = (deckId: string, name: string, print?: { set: string; cn: string }) => {
     const card = findCard(findDeck(state, deckId), name)!
+    // Bought a different printing than the wishlist has: the deck's card becomes that printing.
+    const before = state
+    const state2 = print && (card.set !== print.set || card.cn !== print.cn) ? updateCard(before, deckId, name, { set: print.set, cn: print.cn }) : before
     // A card that can't go in is still recorded as owned.
-    if (fit(findDeck(state, deckId), card) !== 'ok') update(addOwned(state, card))
-    else if (full(deckId) && card.inDeck < card.qty) setSwap({ deckId, incoming: { kind: 'got', card } })
-    else update(gotCopy(state, deckId, name))
+    if (fit(findDeck(state, deckId), card) !== 'ok') update(addOwned(state2, findCard(findDeck(state2, deckId), name)!))
+    else if (full(deckId) && card.inDeck < card.qty) {
+      update(state2)
+      setSwap({ deckId, incoming: { kind: 'got', card: findCard(findDeck(state2, deckId), name)! } })
+    } else update(gotCopy(state2, deckId, name))
   }
   const place = (deckId: string, incoming: Incoming) => {
     if (fit(findDeck(state, deckId), incoming.card) !== 'ok') return

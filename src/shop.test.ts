@@ -54,4 +54,13 @@ describe('shop layout', () => {
     const out = shopLayout([on('sol', 0.5, 'aaa'), on('ring', 0.2, 'ccc')], of, prints)
     expect(out[0].groups.map(g => g.heading)).toEqual(['AAA (AAA)', 'CCC (CCC)'])
   })
+  it('repeats a pricier card under a cheap set shared with another cheap card', () => {
+    const out = shopLayout([on('sol', 2, 'ddd'), on('elf', 0.4, 'bbb')], c => ({ ...infos[c.name], set: c.name === 'sol' ? 'ddd' : 'bbb' }), prints)
+    expect(out.map(s => s.title)).toEqual(['Under $1', '$1 to $5'])
+    const repeat = out[0].groups.find(g => g.heading.startsWith('BBB'))!.lines.find(l => l.name === 'sol')!
+    expect(repeat.place?.price).toBe(0.5)
+    expect(repeat.elsewhere).toBe('DDD, $2.00')
+    expect(out[0].count).toBe(1)
+    expect(out[1].groups[0].lines[0].also).toEqual(['BBB'])
+  })
 })

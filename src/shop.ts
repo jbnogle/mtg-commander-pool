@@ -42,7 +42,7 @@ const boxRank = (title: string) => {
 }
 
 /** Another printing of a card, for listing it under a set it also appears in. */
-export interface Place { set: string; setName: string; cn: string; price: number | null }
+export type Place = Print
 export type Placed<T> = T & {
   place?: Place // set on a repeat listing: that printing's set, number and price
   also?: string[] // on the card's own listing: sets it is repeated under
@@ -74,8 +74,8 @@ const heading = (l: { set?: string; cn?: string }, info?: Info) => setLabel(l, i
 
 /**
  * Every card is filed by the printing on file: its price picks the tier. Under $1 that printing's set
- * is its box. A cheap card is also listed again under another set when a different cheap card is filed
- * there and this card has a printing there under $1, since you'd find it in that box too.
+ * is its box. Any card is also listed again under another set when a cheap card is filed there and
+ * this card has a printing there under $1, since you'd find it in that box too.
  */
 export function shopLayout<T extends Line>(
   lines: T[], infoOf: (l: T) => Info | undefined, prints: Prints = {}, special = false,
@@ -94,20 +94,32 @@ export function shopLayout<T extends Line>(
     if (!mine.length) return []
     const groups = new Map<string, Placed<T>[]>()
     const put = (name: string, l: Placed<T>) => groups.set(name, [...(groups.get(name) ?? []), l])
+    const repeatsOf = (l: T) => {
+      const mainSet = own(l)
+      return [...stocked(prints[key(l.name)]?.list ?? [], special).values()]
+        .filter(p => p.set !== mainSet && boxes.has(p.set) && p.price != null && p.price < 1)
+        .filter(p => cheap.some(o => o !== l && own(o) === p.set))
+    }
+    const repeat = (l: T, p: Print): Placed<T> => ({
+      ...l,
+      place: p,
+      elsewhere: `${(own(l) ?? '').toUpperCase()}${tierOf(l.price) === 'cheap' ? '' : `, $${(l.price ?? 0).toFixed(2)}`}`,
+    })
     for (const l of mine) {
       if (tier === 'mid' || tier === 'high') {
-        put(boxOf(infoOf(l), tier), l)
-        continue
+        put(boxOf(infoOf(l), tier), { ...l, also: repeatsOf(l).map(p => p.set.toUpperCase()) })
+      } else if (tier === 'cheap') {
+        const repeats = repeatsOf(l)
+        put(heading(l, infoOf(l)), { ...l, also: repeats.map(p => p.set.toUpperCase()) })
+        for (const p of repeats) put(boxes.get(p.set)!, repeat(l, p))
+      } else {
+        put(setLabel(l, infoOf(l)), l)
       }
-      const mainSet = own(l)
-      const repeats = tier === 'cheap'
-        ? [...stocked(prints[key(l.name)]?.list ?? [], special).values()]
-          .filter(p => p.set !== mainSet && boxes.has(p.set) && p.price != null && p.price < 1)
-          .filter(p => cheap.some(o => o !== l && own(o) === p.set))
-        : []
-      put(heading(l, infoOf(l)), { ...l, also: repeats.map(p => p.set.toUpperCase()) })
-      for (const p of repeats) {
-        put(boxes.get(p.set)!, { ...l, place: { set: p.set, setName: p.setName, cn: p.cn, price: p.price }, elsewhere: (mainSet ?? '').toUpperCase() })
+    }
+    // Pricier cards that also have a cheap printing in a box you'll be searching anyway.
+    if (tier === 'cheap') {
+      for (const l of lines.filter(x => ['mid', 'high'].includes(tierOf(x.price)))) {
+        for (const p of repeatsOf(l)) put(boxes.get(p.set)!, repeat(l, p))
       }
     }
     const ordered = [...groups].sort(([a], [b]) =>

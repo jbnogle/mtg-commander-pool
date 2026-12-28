@@ -13,7 +13,7 @@ import { TokenRow, setList } from './TokenRow'
 import { useNeededTokens } from './tokenHooks'
 import { bySet, collectorNumber, setLabel } from './sets'
 import { Placed, shopLayout } from '../shop'
-import { Prints, fetchPrints, loadPrints } from '../printings'
+import { Print, Prints, asPrinting, fetchPrints, loadPrints } from '../printings'
 
 export function BuyList({ ctx }: { ctx: Ctx }) {
   const { state, cache, need, update } = ctx
@@ -48,13 +48,16 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
   const refs = lines.map(l => printKey(l.name, l.set, l.cn)).sort().join()
   useEffect(() => { void need(lines) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const got = (name: string) => {
+  const got = (name: string, print?: Print) => {
     // The chosen deck gets the card, otherwise the first one still waiting for it.
     const deck = only ?? state.decks.find(d => {
       const c = findCard(d, name)
       return c && c.inDeck < c.qty
     })!
-    ctx.acquire(deck.id, name)
+    // Buying a printing other than the wishlist's: switch the deck's card to it.
+    const base = print && lines.find(l => l.name === name)
+    if (print && base && info(base)) ctx.addInfo({ [printKey(name, print.set, print.cn)]: asPrinting(info(base)!, print) })
+    ctx.acquire(deck.id, name, print)
   }
 
   const copy = async () => {
@@ -72,7 +75,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
             onClick={() => update(setStar(state, l.name, !l.starred, only?.id))}>{l.starred ? '★' : '☆'}</button>
           <button className="trip" aria-pressed={inActiveTrip(state, l.name)} aria-label={`${inActiveTrip(state, l.name) ? 'Take off' : 'Add to'} trip list: ${l.name}`}
             onClick={() => update(toggleTrip(state, l.name))}>{inActiveTrip(state, l.name) ? '✓ Trip' : '+ Trip'}</button>
-          <button onClick={() => got(l.name)}>Got it</button>
+          <button onClick={() => got(l.name, l.place)}>Got it</button>
         </div>
   )
 
