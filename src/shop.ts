@@ -41,9 +41,13 @@ const boxRank = (title: string) => {
   return i < 0 ? order.length : i
 }
 
-/** Where a card sits in the shop: one printing of it. */
+/** Another printing of a card, for listing it under a set it also appears in. */
 export interface Place { set: string; setName: string; cn: string; price: number | null }
-export type Placed<T> = T & { place?: Place; also?: string[] }
+export type Placed<T> = T & {
+  place?: Place // set on a repeat listing: that printing's set, number and price
+  also?: string[] // on the card's own listing: sets it is repeated under
+  elsewhere?: string // on a repeat listing: the set of the printing on file
+}
 
 export interface Section<T> {
   tier: Tier
@@ -55,7 +59,7 @@ export interface Section<T> {
 
 type Line = { name: string; qty: number; price: number | null; set?: string; cn?: string }
 
-/** Printings a shop might stock: promos and the like only when asked for. */
+/** The cheapest printing in each set, leaving out promos and the like unless asked for. */
 function stocked(prints: Print[], special: boolean) {
   const usable = special || !prints.some(p => !p.special) ? prints : prints.filter(p => !p.special)
   const sets = new Map<string, Print>()
@@ -63,69 +67,55 @@ function stocked(prints: Print[], special: boolean) {
     const old = sets.get(p.set)
     if (!old || (p.price ?? Infinity) < (old.price ?? Infinity)) sets.set(p.set, p)
   }
-  return [...sets.values()]
+  return sets
 }
 
+const heading = (l: { set?: string; cn?: string }, info?: Info) => setLabel(l, info)
+
 /**
- * Cards go in the lowest price tier any of their printings reaches. Under $1 a card is shown
- * under a set only if another card on the list is also under $1 there, so a card printed
- * everywhere doesn't fill the list; a card with no shared set sits in its cheapest one.
+ * Every card is filed by the printing on file: its price picks the tier. Under $1 that printing's set
+ * is its box. A cheap card is also listed again under another set when a different cheap card is filed
+ * there and this card has a printing there under $1, since you'd find it in that box too.
  */
 export function shopLayout<T extends Line>(
   lines: T[], infoOf: (l: T) => Info | undefined, prints: Prints = {}, special = false,
 ): Section<T>[] {
-  const options = new Map(lines.map(l => {
-    const list = prints[key(l.name)]?.list
-    const found = list?.length ? stocked(list, special) : []
-    const priced = found.filter(p => p.price != null)
-    return [l, { found, price: priced.length ? Math.min(...priced.map(p => p.price!)) : list?.length ? null : l.price }]
-  }))
-  const tierFor = (l: T) => tierOf(options.get(l)!.price)
-
-  // How many cheap cards each set has under $1.
-  const cheapSets = new Map<T, Print[]>()
-  const crowd = new Map<string, number>()
-  for (const l of lines.filter(x => tierFor(x) === 'cheap')) {
-    const under = options.get(l)!.found.filter(p => p.price != null && p.price < 1)
-    cheapSets.set(l, under)
-    for (const p of under) crowd.set(p.set, (crowd.get(p.set) ?? 0) + 1)
-  }
+  const own = (l: T) => (infoOf(l)?.set ?? l.set)?.toLowerCase()
+  const cheap = lines.filter(l => tierOf(l.price) === 'cheap')
+  const boxes = new Map<string, string>() // set code -> its heading, for sets a cheap card is filed under
+  for (const l of cheap) if (own(l)) boxes.set(own(l)!, heading(l, infoOf(l)))
 
   const byName = (a: T, b: T) => a.name.localeCompare(b.name)
+  const cn = (l: Placed<T>) => l.place?.cn ?? infoOf(l)?.cn ?? l.cn ?? ''
+  const inBox = (a: Placed<T>, b: Placed<T>) => cn(a).localeCompare(cn(b), undefined, { numeric: true }) || byName(a, b)
+
   return TIERS.flatMap(tier => {
-    const mine = lines.filter(l => tierFor(l) === tier)
+    const mine = lines.filter(l => tierOf(l.price) === tier)
     if (!mine.length) return []
-    const groups = new Map<string, { heading: string; lines: Placed<T>[] }>()
-    const put = (heading: string, l: Placed<T>) => {
-      const g = groups.get(heading) ?? { heading, lines: [] }
-      g.lines.push(l)
-      groups.set(heading, g)
-    }
+    const groups = new Map<string, Placed<T>[]>()
+    const put = (name: string, l: Placed<T>) => groups.set(name, [...(groups.get(name) ?? []), l])
     for (const l of mine) {
-      if (tier === 'cheap') {
-        const under = cheapSets.get(l)!
-        const shared = under.filter(p => (crowd.get(p.set) ?? 0) > 1)
-        const chosen = shared.length ? shared : [under.sort((a, b) => a.price! - b.price! || b.released.localeCompare(a.released))[0]]
-        for (const p of chosen) {
-          const heading = `${p.setName} (${p.set.toUpperCase()})`
-          put(heading, { ...l, place: { set: p.set, setName: p.setName, cn: p.cn, price: p.price }, also: chosen.filter(x => x !== p).map(x => x.set.toUpperCase()) })
-        }
-      } else if (tier === 'none') {
-        put(setLabel(l, infoOf(l)), l)
-      } else {
-        put(boxOf(infoOf(l), tier), { ...l, place: undefined, price: options.get(l)!.price })
+      if (tier === 'mid' || tier === 'high') {
+        put(boxOf(infoOf(l), tier), l)
+        continue
+      }
+      const mainSet = own(l)
+      const repeats = tier === 'cheap'
+        ? [...stocked(prints[key(l.name)]?.list ?? [], special).values()]
+          .filter(p => p.set !== mainSet && boxes.has(p.set) && p.price != null && p.price < 1)
+          .filter(p => cheap.some(o => o !== l && own(o) === p.set))
+        : []
+      put(heading(l, infoOf(l)), { ...l, also: repeats.map(p => p.set.toUpperCase()) })
+      for (const p of repeats) {
+        put(boxes.get(p.set)!, { ...l, place: { set: p.set, setName: p.setName, cn: p.cn, price: p.price }, elsewhere: (mainSet ?? '').toUpperCase() })
       }
     }
-    const ordered = [...groups.values()].sort((a, b) =>
-      tier === 'cheap' || tier === 'none' ? a.heading.localeCompare(b.heading) : boxRank(a.heading) - boxRank(b.heading) || a.heading.localeCompare(b.heading))
-    const cn = (l: Placed<T>) => l.place?.cn ?? l.cn ?? ''
+    const ordered = [...groups].sort(([a], [b]) =>
+      tier === 'cheap' || tier === 'none' ? a.localeCompare(b) : boxRank(a) - boxRank(b) || a.localeCompare(b))
     return [{
       tier, title: TIER_TITLES[tier], count: mine.reduce((n, l) => n + l.qty, 0),
-      total: mine.reduce((n, l) => n + (options.get(l)!.price ?? 0) * l.qty, 0),
-      groups: ordered.map(g => ({
-        heading: g.heading,
-        lines: g.lines.sort(tier === 'cheap' || tier === 'none' ? (a, b) => cn(a).localeCompare(cn(b), undefined, { numeric: true }) || byName(a, b) : byName),
-      })),
+      total: mine.reduce((n, l) => n + (l.price ?? 0) * l.qty, 0),
+      groups: ordered.map(([name, ls]) => ({ heading: name, lines: ls.sort(tier === 'cheap' || tier === 'none' ? inBox : byName) })),
     }]
   })
 }

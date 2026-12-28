@@ -65,7 +65,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
   const row = (l: Placed<(typeof lines)[number]>, withNumber = false) => (
         <div className={`line${l.decks.length > 1 ? ' multi' : ''}`} key={key(l.name) + (l.place?.set ?? '')} style={colorStyle(info(l)?.colors)}>
           <button className="peek" onClick={() => setOpen(l.name)}>
-            <span>{l.starred ? '★ ' : ''}{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{l.decks.length > 1 ? <b className="multibadge">{l.decks.length} decks</b> : null}{withNumber && (l.place?.cn || cnOf(l)) ? `#${l.place?.cn || cnOf(l)} · ` : ''}{l.also?.length ? `also in ${l.also.join(', ')} · ` : ''}{l.decks.join(', ')}{l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
+            <span>{l.starred ? '★ ' : ''}{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{l.decks.length > 1 ? <b className="multibadge">{l.decks.length} decks</b> : null}{withNumber && (l.place?.cn || cnOf(l)) ? `#${l.place?.cn || cnOf(l)} · ` : ''}{l.also?.length ? `also listed under ${l.also.join(', ')} · ` : ''}{l.elsewhere ? `on file: ${l.elsewhere} · ` : ''}{l.decks.join(', ')}{l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
             <small>{money(l.place ? l.place.price : l.price)}</small>
           </button>
           <button className="star" aria-pressed={l.starred} aria-label={`${l.starred ? 'Unstar' : 'Star'} ${l.name}`}
