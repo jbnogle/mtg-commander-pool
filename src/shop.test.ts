@@ -56,7 +56,7 @@ describe('shop layout', () => {
   })
   it('orders set boxes by how many of your cards they hold', () => {
     const sets: Record<string, string> = { sol: 'aaa', elf: 'bbb', ring: 'bbb' }
-    const out = shopLayout([on('sol', 0.5, 'aaa'), on('elf', 0.4, 'bbb'), on('ring', 0.2, 'bbb')], c => ({ ...infos[c.name], set: sets[c.name] }), {})
+    const out = shopLayout([on('sol', 0.5, 'aaa'), on('elf', 0.4, 'bbb'), on('ring', 0.2, 'bbb')], c => ({ ...infos[c.name], set: sets[c.name], setName: sets[c.name].toUpperCase() }), {})
     expect(out[0].groups.map(g => g.heading)).toEqual(['BBB (BBB)', 'AAA (AAA)'])
   })
   it('repeats a pricier card under a cheap set shared with another cheap card', () => {
