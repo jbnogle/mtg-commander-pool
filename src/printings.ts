@@ -11,10 +11,11 @@ export interface Print {
   special: boolean // promos, Secret Lair and the like, which shops rarely file by set
   image: string
   url: string
+  rarity?: string
 }
 /** The card's data as printed in another set. Oracle text, type and colors are the same in every printing. */
 export const asPrinting = (base: Info, p: Print): Info =>
-  ({ ...base, set: p.set, setName: p.setName, cn: p.cn, image: p.image, price: p.price, url: p.url, at: Date.now() })
+  ({ ...base, set: p.set, setName: p.setName, cn: p.cn, image: p.image, price: p.price, url: p.url, rarity: p.rarity ?? base.rarity, at: Date.now() })
 
 export type Prints = Record<string, { at: number; list: Print[] }>
 

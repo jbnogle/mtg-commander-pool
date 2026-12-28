@@ -15,6 +15,8 @@ import { bySet, collectorNumber, setLabel } from './sets'
 import { Placed, shopLayout } from '../shop'
 import { Print, Prints, asPrinting, fetchPrints, loadPrints } from '../printings'
 
+const RARITY: Record<string, string> = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', mythic: 'Mythic', special: 'Special', bonus: 'Bonus' }
+
 export function BuyList({ ctx }: { ctx: Ctx }) {
   const { state, cache, need, update } = ctx
   const [perDeck, setPerDeck] = useState(false)
@@ -65,10 +67,10 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
     setCopied(true)
   }
 
-  const row = (l: Placed<(typeof lines)[number]>, withNumber = false) => (
+  const row = (l: Placed<(typeof lines)[number]>, withNumber = false, withRarity = false) => (
         <div className={`line${l.decks.length > 1 ? ' multi' : ''}`} key={key(l.name) + (l.place?.set ?? '')} style={colorStyle(info(l)?.colors)}>
           <button className="peek" onClick={() => setOpen(l.name)}>
-            <span>{l.starred ? '★ ' : ''}{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{l.decks.length > 1 ? <b className="multibadge">{l.decks.length} decks</b> : null}{withNumber && (l.place?.cn || cnOf(l)) ? `#${l.place?.cn || cnOf(l)} · ` : ''}{l.also?.length ? `also listed under ${l.also.join(', ')} · ` : ''}{l.elsewhere ? `on file: ${l.elsewhere} · ` : ''}{l.decks.join(', ')}{l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
+            <span>{l.starred ? '★ ' : ''}{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{l.decks.length > 1 ? <b className="multibadge">{l.decks.length} decks</b> : null}{withNumber && (l.place?.cn || cnOf(l)) ? `#${l.place?.cn || cnOf(l)} · ` : ''}{withRarity && (l.place?.rarity ?? info(l)?.rarity) ? `${RARITY[(l.place?.rarity ?? info(l)?.rarity)!] ?? l.place?.rarity ?? info(l)?.rarity} · ` : ''}{l.also?.length ? `also listed under ${l.also.join(', ')} · ` : ''}{l.elsewhere ? `on file: ${l.elsewhere} · ` : ''}{l.decks.join(', ')}{l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
             <small>{money(l.place ? l.place.price : l.price)}</small>
           </button>
           <button className="star" aria-pressed={l.starred} aria-label={`${l.starred ? 'Unstar' : 'Star'} ${l.name}`}
@@ -201,7 +203,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
           {sec.groups.map(g => (
             <Fragment key={g.heading}>
               <h3>{g.heading}</h3>
-              {g.lines.map(l => row(l, sec.tier === 'cheap' || sec.tier === 'none'))}
+              {g.lines.map(l => row(l, sec.tier === 'cheap' || sec.tier === 'none', true))}
             </Fragment>
           ))}
         </section>

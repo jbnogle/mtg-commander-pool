@@ -18,6 +18,7 @@ export interface Info {
   rank?: number
   tokens?: string[] // ids of the tokens and emblems this card makes
   stats?: string // power/toughness
+  rarity?: string // common, uncommon, rare, mythic
   colors: string[] // color identity
   price: number | null
   url: string
@@ -60,6 +61,7 @@ export function toInfo(card: any): Info {
     text: card.oracle_text ?? card.card_faces?.map((x: { oracle_text?: string }) => x.oracle_text ?? '').join('\n') ?? '',
     cmc: card.cmc ?? 0,
     rank: card.edhrec_rank,
+    rarity: card.rarity,
     stats: card.power != null ? `${card.power}/${card.toughness}` : '',
     tokens: (card.all_parts ?? [])
       .filter((p: { id: string; component: string; type_line?: string }) =>
@@ -106,7 +108,7 @@ export async function fetchCards(refs: Ref[], cache: Cache, force = false): Prom
   const stale = new Map<string, Ref>()
   for (const r of refs) {
     const k = printKey(r.name, r.set, r.cn)
-    if (force || !cache[k] || cache[k].manaCost === undefined || Date.now() - cache[k].at > DAY) stale.set(k, r)
+    if (force || !cache[k] || cache[k].manaCost === undefined || cache[k].rarity === undefined || Date.now() - cache[k].at > DAY) stale.set(k, r)
   }
   const found: Cache = {}
   const run = async (list: [string, Ref][], byName: boolean) => {
@@ -191,7 +193,7 @@ export async function searchPrintings(names: string[]) {
       name: info.name,
       print: {
         set: info.set, setName: info.setName ?? '', cn: info.cn, price: info.price,
-        released: card.released_at ?? '', image: info.image, url: info.url,
+        released: card.released_at ?? '', image: info.image, url: info.url, rarity: info.rarity,
         special: SPECIAL_TYPES.includes(card.set_type) || ['plst', 'sld'].includes(info.set),
       },
     }
