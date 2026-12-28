@@ -1,7 +1,10 @@
 import { colorStyle } from './colors'
 import { Fragment, useEffect, useState } from 'react'
 import { Ctx } from '../App'
-import { setStar, buyList, forDeck, key, findCard } from '../model'
+import {
+  Trip, activeTrip, addToTrip, addTrip, buyList, deleteTrip, finishTrip, findCard, forDeck, inActiveTrip, key, renameTrip,
+  setActiveTrip, setStar, toggleTrip,
+} from '../model'
 import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
@@ -19,11 +22,18 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
   const [deckId, setDeckId] = useState('')
   const only = state.decks.find(d => d.id === deckId)
   const [showTokens, setShowTokens] = useState(true)
+  const [view, setView] = useState<'all' | 'trip'>('all')
+  const [naming, setNaming] = useState<'new' | 'rename' | null>(null)
+  const [draft, setDraft] = useState('')
+  const [note, setNote] = useState('')
+  const trips = state.trips ?? []
+  const trip: Trip | undefined = activeTrip(state)
+  const onTrip = view === 'trip'
   const tokens = useNeededTokens(ctx, only ? [only] : state.decks)
-  const neededTokens = showTokens ? tokens.needed : []
+  const neededTokens = showTokens && !onTrip ? tokens.needed : []
   const everything = buyList(state, perDeck)
   const starOf = (name: string) => state.decks.some(d => (!only || d.id === only.id) && findCard(d, name)?.starred)
-  const lines = (only ? forDeck(everything, only) : everything).map(l => ({ ...l, starred: starOf(l.name), price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
+  const lines = (only ? forDeck(everything, only) : everything).filter(l => !onTrip || inActiveTrip(state, l.name)).map(l => ({ ...l, starred: starOf(l.name), price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
   lines.sort((a, b) => (sort === 'price' ? (b.price ?? -1) - (a.price ?? -1) : 0) || a.name.localeCompare(b.name))
   const info = (l: { name: string; set?: string; cn?: string }) => cache[printKey(l.name, l.set, l.cn)]
   const setOf = (l: (typeof lines)[number]) => setLabel(l, info(l))
@@ -52,9 +62,65 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
 
   const shown = lines.find(l => l.name === open)
 
+  const addMany = (names: string[]) => {
+    const base = trip ? state : addTrip(state, 'Trip')
+    update(addToTrip(base, activeTrip(base)!.id, names))
+    setNote(`Added to ${activeTrip(base)!.name}.`)
+  }
+  const saveName = () => {
+    update(naming === 'new' ? addTrip(state, draft) : renameTrip(state, trip!.id, draft))
+    setNaming(null)
+    setNote('')
+  }
+  const finish = () => {
+    const before = trip!.names.length
+    const next = finishTrip(state, trip!.id, everything.map(l => l.name))
+    update(next)
+    const gone = before - activeTrip(next)!.names.length
+    setNote(gone ? `Cleared ${gone} ${gone === 1 ? 'card' : 'cards'} you got. The rest stay on the list.` : 'Nothing to clear yet.')
+  }
+
   return (
     <main>
       <h1>Buy list</h1>
+      <div className="chips">
+        <button className={!onTrip ? 'on' : ''} aria-pressed={!onTrip} onClick={() => setView('all')}>Everything</button>
+        <button className={onTrip ? 'on' : ''} aria-pressed={onTrip} onClick={() => setView('trip')}>Trip lists{trips.length ? ` (${trips.length})` : ''}</button>
+      </div>
+      {onTrip && (
+        <section>
+          {trips.length > 0 && !naming && (
+            <label>List
+              <select value={trip?.id ?? ''} onChange={e => { update(setActiveTrip(state, e.target.value)); setNote('') }}>
+                {trips.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </label>
+          )}
+          {naming && (
+            <label>{naming === 'new' ? 'New list name' : 'Rename list'}
+              <input value={draft} autoFocus onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && saveName()} />
+            </label>
+          )}
+          <div className="chips">
+            {naming ? (
+              <>
+                <button className="primary" onClick={saveName}>Save</button>
+                <button onClick={() => setNaming(null)}>Cancel</button>
+              </>
+            ) : (
+              <>
+                <button onClick={() => { setDraft(''); setNaming('new') }}>New list</button>
+                {trip && <button onClick={() => { setDraft(trip.name); setNaming('rename') }}>Rename</button>}
+                {trip && <button onClick={finish}>Finish trip</button>}
+                {trip && <button className="danger" onClick={() => { if (window.confirm(`Delete "${trip.name}"?`)) update(deleteTrip(state, trip.id)) }}>Delete</button>}
+              </>
+            )}
+          </div>
+          {note && <p className="muted" role="status">{note}</p>}
+          {!trip && !naming && <p className="muted">No lists yet. Make one, or tap + Trip on any card to start one.</p>}
+        </section>
+      )}
+      {!onTrip && note && <p className="muted" role="status">{note}</p>}
       <p className="counts"><strong>{lines.reduce((n, l) => n + l.qty, 0)} cards · {money(total)}</strong></p>
       {unpriced > 0 && <p className="muted">{unpriced} without a price are not in the total.</p>}
       {ctx.offline && <p className="warn">{ctx.offline}</p>}
@@ -80,6 +146,8 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         <button className={sort === 'name' ? 'on' : ''} onClick={() => setSort('name')}>By name</button>
         <button className={sort === 'set' ? 'on' : ''} onClick={() => setSort('set')}>By set</button>
         <button className={sort === 'best' ? 'on' : ''} onClick={() => setSort('best')}>Best sets</button>
+        {!onTrip && lines.length > 0 && <button onClick={() => addMany(lines.map(l => l.name))}>Add all to trip</button>}
+        {!onTrip && lines.some(l => l.starred) && <button onClick={() => addMany(lines.filter(l => l.starred).map(l => l.name))}>Add starred to trip</button>}
         {lines.length > 0 && <button onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>}
       </div>
       {sort === 'best' && (lines.length > 0 || neededTokens.length > 0) && <BestSets key={`${deckId}|${perDeck}`} items={lines.map(l => ({ ...l, category: l.categories?.join(', '), colors: info(l)?.colors }))} onGot={got} onStar={(name, starred) => update(setStar(state, name, starred, only?.id))} tokens={{ ...tokens, needed: neededTokens }} />}
@@ -93,6 +161,8 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
           </button>
           <button className="star" aria-pressed={l.starred} aria-label={`${l.starred ? 'Unstar' : 'Star'} ${l.name}`}
             onClick={() => update(setStar(state, l.name, !l.starred, only?.id))}>{l.starred ? '★' : '☆'}</button>
+          <button className="trip" aria-pressed={inActiveTrip(state, l.name)} aria-label={`${inActiveTrip(state, l.name) ? 'Take off' : 'Add to'} trip list: ${l.name}`}
+            onClick={() => update(toggleTrip(state, l.name))}>{inActiveTrip(state, l.name) ? '✓ Trip' : '+ Trip'}</button>
           <button onClick={() => got(l.name)}>Got it</button>
         </div>
         </Fragment>
@@ -101,7 +171,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
       {sort !== 'best' && neededTokens.map(t => (
         <TokenRow key={t.key} token={t} note={setList(tokens.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} onGot={tokens.gotToken} />
       ))}
-      {!lines.length && !neededTokens.length && <p className="muted">Nothing to buy.</p>}
+      {!lines.length && !neededTokens.length && <p className="muted">{onTrip ? 'Nothing on this list.' : 'Nothing to buy.'}</p>}
       {shown && <Preview name={shown.name} info={cache[printKey(shown.name, shown.set, shown.cn)]} close={() => setOpen('')} />}
     </main>
   )

@@ -25,6 +25,9 @@ export interface Deck {
   themes?: string[]; maxPrice?: number // suggestion themes switched on
 }
 
+/** A hand-picked shopping list for one trip. Cards are looked up by name, so a list never goes stale. */
+export interface Trip { id: string; name: string; names: string[] }
+
 export interface State {
   decks: Deck[]
   owned: Record<string, number> // key(name) -> physical copies
@@ -32,6 +35,8 @@ export interface State {
   haveTokens?: string[] // tokens owned, shared by all decks
   version?: number
   collection?: Record<string, Owned> // key(name) -> what to show for an owned card
+  trips?: Trip[]
+  activeTrip?: string // the list that + Trip buttons add to
   wantedFor?: Record<string, string[]> // key(name) -> decks that wanted it, though it isn't in them
 }
 
@@ -309,6 +314,44 @@ export const setStar = (s: State, name: string, starred: boolean, deckId?: strin
       const c = findCard(d, name)
       if (c && c.qty > c.inDeck) c.starred = starred || undefined
     }
+  })
+
+const hasName = (names: string[], name: string) => names.some(n => key(n) === key(name))
+export const activeTrip = (s: State) => (s.trips ?? []).find(t => t.id === s.activeTrip) ?? s.trips?.[0]
+export const inActiveTrip = (s: State, name: string) => hasName(activeTrip(s)?.names ?? [], name)
+
+export const addTrip = (s: State, name: string) =>
+  change(s, n => {
+    const trip = { id: Math.random().toString(36).slice(2, 9), name: name.trim() || 'Trip', names: [] }
+    n.trips = [...(n.trips ?? []), trip]
+    n.activeTrip = trip.id
+  })
+export const renameTrip = (s: State, id: string, name: string) =>
+  change(s, n => { const t = n.trips?.find(x => x.id === id); if (t) t.name = name.trim() || t.name })
+export const deleteTrip = (s: State, id: string) =>
+  change(s, n => {
+    n.trips = (n.trips ?? []).filter(t => t.id !== id)
+    if (n.activeTrip === id) n.activeTrip = n.trips[0]?.id
+  })
+export const setActiveTrip = (s: State, id: string) => change(s, n => { n.activeTrip = id })
+export const addToTrip = (s: State, id: string, names: string[]) =>
+  change(s, n => {
+    const t = n.trips?.find(x => x.id === id)
+    if (t) for (const name of names) if (!hasName(t.names, name)) t.names.push(name)
+  })
+export const removeFromTrip = (s: State, id: string, name: string) =>
+  change(s, n => { const t = n.trips?.find(x => x.id === id); if (t) t.names = t.names.filter(x => key(x) !== key(name)) })
+/** Add the card to the active list, or take it off. Makes a list called "Trip" if there isn't one. */
+export function toggleTrip(s: State, name: string): State {
+  const base = activeTrip(s) ? s : addTrip(s, 'Trip')
+  const t = activeTrip(base)!
+  return hasName(t.names, name) ? removeFromTrip(base, t.id, name) : addToTrip(base, t.id, [name])
+}
+/** Drop cards from a list that you no longer need to buy. */
+export const finishTrip = (s: State, id: string, stillNeeded: string[]) =>
+  change(s, n => {
+    const t = n.trips?.find(x => x.id === id)
+    if (t) t.names = t.names.filter(x => hasName(stillNeeded, x))
   })
 
 export const removeFromPool = (s: State, deckId: string, name: string) =>

@@ -2,7 +2,7 @@ import { SearchInput } from './SearchInput'
 import { colorStyle } from './colors'
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
-import { setStar, DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, findDeck, freeCopies, holders, key, wishlistCount } from '../model'
+import { inActiveTrip, toggleTrip, setStar, DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, findDeck, freeCopies, holders, key, wishlistCount } from '../model'
 import { printKey } from '../scryfall'
 import { OFF_COLOR } from '../legal'
 import { CardSearch } from './CardSearch'
@@ -112,6 +112,10 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
                   {tab === 'wish' && (
                     <button className="star" aria-pressed={!!c.starred} aria-label={`${c.starred ? 'Unstar' : 'Star'} ${c.name}`}
                       onClick={() => ctx.update(setStar(ctx.state, c.name, !c.starred, deck.id))}>{c.starred ? '★' : '☆'}</button>
+                  )}
+                  {tab === 'wish' && freeCopies(ctx.state, c.name) === 0 && (
+                    <button className="trip" aria-pressed={inActiveTrip(ctx.state, c.name)} aria-label={`${inActiveTrip(ctx.state, c.name) ? 'Take off' : 'Add to'} trip list: ${c.name}`}
+                      onClick={() => ctx.update(toggleTrip(ctx.state, c.name))}>{inActiveTrip(ctx.state, c.name) ? '✓ Trip' : '+ Trip'}</button>
                   )}
                   {act?.button && <button className="act" aria-label={`${act.button}: ${c.name}`} onClick={act.run}>{act.button}</button>}
                 </div>
