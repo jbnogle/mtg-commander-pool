@@ -115,3 +115,7 @@ textarea[readonly] { font-size: .85rem; }
 
 .line button.trip { min-height: 0; padding: 4px 8px; font-size: .8rem; white-space: nowrap; }
 .line button.trip[aria-pressed='true'] { background: var(--accent); color: #fff; }
+
+.line.multi { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.multibadge { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; }
+h2 small { font-weight: normal; font-size: .85rem; }

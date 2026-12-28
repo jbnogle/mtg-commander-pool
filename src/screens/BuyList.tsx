@@ -12,11 +12,12 @@ import { BestSets } from './BestSets'
 import { TokenRow, setList } from './TokenRow'
 import { useNeededTokens } from './tokenHooks'
 import { bySet, collectorNumber, setLabel } from './sets'
+import { shopLayout } from '../shop'
 
 export function BuyList({ ctx }: { ctx: Ctx }) {
   const { state, cache, need, update } = ctx
   const [perDeck, setPerDeck] = useState(false)
-  const [sort, setSort] = useState<'price' | 'name' | 'set' | 'best'>('price')
+  const [sort, setSort] = useState<'price' | 'name' | 'set' | 'best' | 'shop'>('price')
   const [copied, setCopied] = useState(false)
   const [open, setOpen] = useState('')
   const [deckId, setDeckId] = useState('')
@@ -60,6 +61,21 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
     setCopied(true)
   }
 
+  const row = (l: (typeof lines)[number], withNumber = false) => (
+        <div className={`line${l.decks.length > 1 ? ' multi' : ''}`} key={key(l.name)} style={colorStyle(info(l)?.colors)}>
+          <button className="peek" onClick={() => setOpen(l.name)}>
+            <span>{l.starred ? '★ ' : ''}{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{l.decks.length > 1 ? <b className="multibadge">{l.decks.length} decks</b> : null}{withNumber && cnOf(l) ? `#${cnOf(l)} · ` : ''}{l.decks.join(', ')}{l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
+            <small>{money(l.price)}</small>
+          </button>
+          <button className="star" aria-pressed={l.starred} aria-label={`${l.starred ? 'Unstar' : 'Star'} ${l.name}`}
+            onClick={() => update(setStar(state, l.name, !l.starred, only?.id))}>{l.starred ? '★' : '☆'}</button>
+          <button className="trip" aria-pressed={inActiveTrip(state, l.name)} aria-label={`${inActiveTrip(state, l.name) ? 'Take off' : 'Add to'} trip list: ${l.name}`}
+            onClick={() => update(toggleTrip(state, l.name))}>{inActiveTrip(state, l.name) ? '✓ Trip' : '+ Trip'}</button>
+          <button onClick={() => got(l.name)}>Got it</button>
+        </div>
+  )
+
+  const sections = sort === 'shop' ? shopLayout(lines, info) : []
   const shown = lines.find(l => l.name === open)
 
   const addMany = (names: string[]) => {
@@ -84,8 +100,8 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
     <main>
       <h1>Buy list</h1>
       <div className="chips">
-        <button className={!onTrip ? 'on' : ''} aria-pressed={!onTrip} onClick={() => setView('all')}>Everything</button>
-        <button className={onTrip ? 'on' : ''} aria-pressed={onTrip} onClick={() => setView('trip')}>Trip lists{trips.length ? ` (${trips.length})` : ''}</button>
+        <button className={!onTrip ? 'on' : ''} aria-pressed={!onTrip} onClick={() => { setView('all'); setNote(''); if (sort === 'shop') setSort('price') }}>Everything</button>
+        <button className={onTrip ? 'on' : ''} aria-pressed={onTrip} onClick={() => { setView('trip'); setSort('shop'); setNote('') }}>Trip lists{trips.length ? ` (${trips.length})` : ''}</button>
       </div>
       {onTrip && (
         <section>
@@ -136,12 +152,13 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         <input type="checkbox" checked={perDeck} onChange={e => setPerDeck(e.target.checked)} />
         <span>Buy a separate copy for every deck</span>
       </label>
-      <label className="check">
+      {!onTrip && <label className="check">
         <input type="checkbox" checked={showTokens} onChange={e => setShowTokens(e.target.checked)} />
         <span>Include tokens ({tokens.needed.length} needed)</span>
-      </label>
+      </label>}
       {tokens.error && <p className="warn">Couldn't look up some tokens.</p>}
       <div className="chips">
+        {onTrip && <button className={sort === 'shop' ? 'on' : ''} onClick={() => setSort('shop')}>Shop layout</button>}
         <button className={sort === 'price' ? 'on' : ''} onClick={() => setSort('price')}>By price</button>
         <button className={sort === 'name' ? 'on' : ''} onClick={() => setSort('name')}>By name</button>
         <button className={sort === 'set' ? 'on' : ''} onClick={() => setSort('set')}>By set</button>
@@ -151,24 +168,25 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         {lines.length > 0 && <button onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>}
       </div>
       {sort === 'best' && (lines.length > 0 || neededTokens.length > 0) && <BestSets ctx={ctx} key={`${deckId}|${perDeck}`} items={lines.map(l => ({ ...l, category: l.categories?.join(', '), colors: info(l)?.colors }))} onGot={got} onStar={(name, starred) => update(setStar(state, name, starred, only?.id))} tokens={{ ...tokens, needed: neededTokens }} />}
-      {sort !== 'best' && lines.map((l, i) => (
+      {sort === 'shop' && sections.map(sec => (
+        <section key={sec.tier}>
+          <h2>{sec.title} <small>{sec.count} {sec.count === 1 ? 'card' : 'cards'} · {money(sec.total)}</small></h2>
+          {sec.groups.map(g => (
+            <Fragment key={g.heading}>
+              <h3>{g.heading}</h3>
+              {g.lines.map(l => row(l, sec.tier === 'cheap' || sec.tier === 'none'))}
+            </Fragment>
+          ))}
+        </section>
+      ))}
+      {sort !== 'best' && sort !== 'shop' && lines.map((l, i) => (
         <Fragment key={key(l.name)}>
           {sort === 'set' && (i === 0 || setOf(l) !== setOf(lines[i - 1])) && <h3>{setOf(l)}</h3>}
-        <div className="line" style={colorStyle(info(l)?.colors)}>
-          <button className="peek" onClick={() => setOpen(l.name)}>
-            <span>{l.starred ? '★ ' : ''}{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{sort === 'set' && cnOf(l) ? `#${cnOf(l)} · ` : ''}{l.decks.join(', ')}{l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
-            <small>{money(l.price)}</small>
-          </button>
-          <button className="star" aria-pressed={l.starred} aria-label={`${l.starred ? 'Unstar' : 'Star'} ${l.name}`}
-            onClick={() => update(setStar(state, l.name, !l.starred, only?.id))}>{l.starred ? '★' : '☆'}</button>
-          <button className="trip" aria-pressed={inActiveTrip(state, l.name)} aria-label={`${inActiveTrip(state, l.name) ? 'Take off' : 'Add to'} trip list: ${l.name}`}
-            onClick={() => update(toggleTrip(state, l.name))}>{inActiveTrip(state, l.name) ? '✓ Trip' : '+ Trip'}</button>
-          <button onClick={() => got(l.name)}>Got it</button>
-        </div>
+        {row(l, sort === 'set')}
         </Fragment>
       ))}
-      {sort !== 'best' && neededTokens.length > 0 && <h3>Tokens</h3>}
-      {sort !== 'best' && neededTokens.map(t => (
+      {sort !== 'best' && sort !== 'shop' && neededTokens.length > 0 && <h3>Tokens</h3>}
+      {sort !== 'best' && sort !== 'shop' && neededTokens.map(t => (
         <TokenRow key={t.key} token={t} note={setList(tokens.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} onGot={tokens.gotToken} />
       ))}
       {!lines.length && !neededTokens.length && <p className="muted">{onTrip ? 'Nothing on this list.' : 'Nothing to buy.'}</p>}
