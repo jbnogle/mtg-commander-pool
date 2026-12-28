@@ -52,7 +52,7 @@ export function CategorySheet({ ctx, deck, close }: { ctx: Ctx; deck: Deck; clos
         </div>
       </div>
     </div>
-    {shown && <Preview name={shown.name} info={infoOf(shown)} close={() => setPeek('')} />}
+    {shown && <Preview ctx={ctx} name={shown.name} info={infoOf(shown)} close={() => setPeek('')} />}
     </>
   )
 }

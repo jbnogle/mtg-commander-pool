@@ -1,4 +1,5 @@
 import { colorStyle } from './colors'
+import { Ctx } from '../App'
 import { useEffect, useRef, useState } from 'react'
 import { Print, Prints, bestSets, fetchPrints, loadPrints } from '../printings'
 import { key } from '../model'
@@ -8,13 +9,14 @@ import { DeckToken } from '../tokens'
 import { TokenRow, setList } from './TokenRow'
 
 interface Props {
+  ctx?: Ctx
   items: { name: string; qty: number; starred?: boolean; category?: string; colors?: string[] }[]
   onGot: (name: string) => void
   onStar: (name: string, starred: boolean) => void
   tokens?: { needed: DeckToken[]; prints: Record<string, { list: Print[] }>; gotToken: (key: string) => void }
 }
 
-export function BestSets({ items, onGot, onStar, tokens }: Props) {
+export function BestSets({ ctx, items, onGot, onStar, tokens }: Props) {
   const [prints, setPrints] = useState<Prints>(loadPrints)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -103,7 +105,7 @@ export function BestSets({ items, onGot, onStar, tokens }: Props) {
       ))}
       {missing.length > 0 && !error && <p className="muted">No printings found for: {missing.join(', ')}.</p>}
       {open && (
-        <Preview name={open.name} close={() => setOpen(null)}
+        <Preview ctx={ctx} name={open.name} close={() => setOpen(null)}
           info={{ ...open.print, name: open.name, typeLine: '', colors: [], at: 0 }} />
       )}
     </>

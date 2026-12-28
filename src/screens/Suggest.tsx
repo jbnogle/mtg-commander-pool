@@ -104,7 +104,7 @@ export function Considering({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
           })}
         </>
       )}
-      {open && <Preview name={open.info.name} info={open.info} close={() => setOpen(null)} />}
+      {open && <Preview ctx={ctx} name={open.info.name} info={open.info} close={() => setOpen(null)} />}
     </section>
   )
 }

@@ -150,7 +150,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         {!onTrip && lines.some(l => l.starred) && <button onClick={() => addMany(lines.filter(l => l.starred).map(l => l.name))}>Add starred to trip</button>}
         {lines.length > 0 && <button onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>}
       </div>
-      {sort === 'best' && (lines.length > 0 || neededTokens.length > 0) && <BestSets key={`${deckId}|${perDeck}`} items={lines.map(l => ({ ...l, category: l.categories?.join(', '), colors: info(l)?.colors }))} onGot={got} onStar={(name, starred) => update(setStar(state, name, starred, only?.id))} tokens={{ ...tokens, needed: neededTokens }} />}
+      {sort === 'best' && (lines.length > 0 || neededTokens.length > 0) && <BestSets ctx={ctx} key={`${deckId}|${perDeck}`} items={lines.map(l => ({ ...l, category: l.categories?.join(', '), colors: info(l)?.colors }))} onGot={got} onStar={(name, starred) => update(setStar(state, name, starred, only?.id))} tokens={{ ...tokens, needed: neededTokens }} />}
       {sort !== 'best' && lines.map((l, i) => (
         <Fragment key={key(l.name)}>
           {sort === 'set' && (i === 0 || setOf(l) !== setOf(lines[i - 1])) && <h3>{setOf(l)}</h3>}
@@ -172,7 +172,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         <TokenRow key={t.key} token={t} note={setList(tokens.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} onGot={tokens.gotToken} />
       ))}
       {!lines.length && !neededTokens.length && <p className="muted">{onTrip ? 'Nothing on this list.' : 'Nothing to buy.'}</p>}
-      {shown && <Preview name={shown.name} info={cache[printKey(shown.name, shown.set, shown.cn)]} close={() => setOpen('')} />}
+      {shown && <Preview ctx={ctx} name={shown.name} info={cache[printKey(shown.name, shown.set, shown.cn)]} close={() => setOpen('')} />}
     </main>
   )
 }

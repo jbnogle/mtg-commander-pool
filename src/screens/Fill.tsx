@@ -95,7 +95,7 @@ export function OwnedFill({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       {open_ > 0 && others.length > 0 && <h3>Other cards that fit your colors</h3>}
       {open_ > 0 && others.map(row)}
       {colors && !options.length && <p className="muted">No unused cards in your collection fit this deck. <a href="#/collection">Add cards you own ›</a></p>}
-      {open && <Preview name={open.card.name} info={open.info} close={() => setOpen(null)} />}
+      {open && <Preview ctx={ctx} name={open.card.name} info={open.info} close={() => setOpen(null)} />}
     </section>
   )
 }

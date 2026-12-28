@@ -124,7 +124,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         </div>
       )}
       {group === 'best' && buy.length > 0 && (
-        <BestSets onStar={(name, starred) => update(setStar(state, name, starred, deck.id))} items={buy.map(x => ({ name: x.card.name, qty: x.qty, starred: x.card.starred, category: x.card.category, colors: info(x.card)?.colors }))}
+        <BestSets ctx={ctx} onStar={(name, starred) => update(setStar(state, name, starred, deck.id))} items={buy.map(x => ({ name: x.card.name, qty: x.qty, starred: x.card.starred, category: x.card.category, colors: info(x.card)?.colors }))}
           onGot={name => ctx.acquire(deck.id, name)} />
       )}
       {group !== 'best' && sorted.map((x, i) => (
@@ -137,7 +137,7 @@ export function Finish({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
       {free.map(line)}
       {best && <Considering ctx={ctx} deck={deck} />}
       </>}
-      {shown && <Preview name={shown.name} info={info(shown)} close={() => setOpen('')} />}
+      {shown && <Preview ctx={ctx} name={shown.name} info={info(shown)} close={() => setOpen('')} />}
     </main>
   )
 }

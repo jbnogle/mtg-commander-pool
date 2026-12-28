@@ -111,7 +111,7 @@ export function CardSearch({ ctx, heading, label, placeholder, colors, categorie
           <button onClick={() => { setResults(null); setText('') }}>Done</button>
         </div>
       )}
-      {peek && <Preview name={peek.name} info={peek} close={() => setPeek(null)} />}
+      {peek && <Preview ctx={ctx} name={peek.name} info={peek} close={() => setPeek(null)} />}
     </div>
   )
 }
