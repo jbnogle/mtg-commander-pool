@@ -12,7 +12,8 @@ import { BestSets } from './BestSets'
 import { TokenRow, setList } from './TokenRow'
 import { useNeededTokens } from './tokenHooks'
 import { bySet, collectorNumber, setLabel } from './sets'
-import { shopLayout } from '../shop'
+import { Placed, shopLayout } from '../shop'
+import { Prints, fetchPrints, loadPrints } from '../printings'
 
 export function BuyList({ ctx }: { ctx: Ctx }) {
   const { state, cache, need, update } = ctx
@@ -61,11 +62,11 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
     setCopied(true)
   }
 
-  const row = (l: (typeof lines)[number], withNumber = false) => (
-        <div className={`line${l.decks.length > 1 ? ' multi' : ''}`} key={key(l.name)} style={colorStyle(info(l)?.colors)}>
+  const row = (l: Placed<(typeof lines)[number]>, withNumber = false) => (
+        <div className={`line${l.decks.length > 1 ? ' multi' : ''}`} key={key(l.name) + (l.place?.set ?? '')} style={colorStyle(info(l)?.colors)}>
           <button className="peek" onClick={() => setOpen(l.name)}>
-            <span>{l.starred ? '★ ' : ''}{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{l.decks.length > 1 ? <b className="multibadge">{l.decks.length} decks</b> : null}{withNumber && cnOf(l) ? `#${cnOf(l)} · ` : ''}{l.decks.join(', ')}{l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
-            <small>{money(l.price)}</small>
+            <span>{l.starred ? '★ ' : ''}{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}<i>{l.decks.length > 1 ? <b className="multibadge">{l.decks.length} decks</b> : null}{withNumber && (l.place?.cn || cnOf(l)) ? `#${l.place?.cn || cnOf(l)} · ` : ''}{l.also?.length ? `also in ${l.also.join(', ')} · ` : ''}{l.decks.join(', ')}{l.categories?.length ? ` (${l.categories.join(', ')})` : ''}</i></span>
+            <small>{money(l.place ? l.place.price : l.price)}</small>
           </button>
           <button className="star" aria-pressed={l.starred} aria-label={`${l.starred ? 'Unstar' : 'Star'} ${l.name}`}
             onClick={() => update(setStar(state, l.name, !l.starred, only?.id))}>{l.starred ? '★' : '☆'}</button>
@@ -75,7 +76,21 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         </div>
   )
 
-  const sections = sort === 'shop' ? shopLayout(lines, info) : []
+  const [prints, setPrints] = useState<Prints>(loadPrints)
+  const [special, setSpecial] = useState(false)
+  const [looking, setLooking] = useState(false)
+  const wanted = sort === 'shop' ? lines.map(l => key(l.name)).sort().join() : ''
+  useEffect(() => {
+    if (!wanted) return
+    let stop = false
+    setLooking(true)
+    fetchPrints(lines.map(l => l.name))
+      .then(p => { if (!stop) setPrints(p) })
+      .catch(() => {})
+      .finally(() => { if (!stop) setLooking(false) })
+    return () => { stop = true }
+  }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sections = sort === 'shop' ? shopLayout(lines, info, prints, special) : []
   const shown = lines.find(l => l.name === open)
 
   const addMany = (names: string[]) => {
@@ -168,6 +183,15 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
         {lines.length > 0 && <button onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>}
       </div>
       {sort === 'best' && (lines.length > 0 || neededTokens.length > 0) && <BestSets ctx={ctx} key={`${deckId}|${perDeck}`} items={lines.map(l => ({ ...l, category: l.categories?.join(', '), colors: info(l)?.colors }))} onGot={got} onStar={(name, starred) => update(setStar(state, name, starred, only?.id))} tokens={{ ...tokens, needed: neededTokens }} />}
+      {sort === 'shop' && (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={special} onChange={e => setSpecial(e.target.checked)} />
+            <span>Include promos, Secret Lair and The List</span>
+          </label>
+          {looking && <p className="muted" role="status">Looking up every printing…</p>}
+        </>
+      )}
       {sort === 'shop' && sections.map(sec => (
         <section key={sec.tier}>
           <h2>{sec.title} <small>{sec.count} {sec.count === 1 ? 'card' : 'cards'} · {money(sec.total)}</small></h2>
