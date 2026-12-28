@@ -10,6 +10,7 @@ import { money } from './DeckView'
 import { OFF_COLOR } from '../legal'
 import { Stepper } from './Stepper'
 import { FindSets } from './FindSets'
+import { Decks } from './Preview'
 
 export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; name: string; close: (note?: string) => void }) {
   const { state, update, cache } = ctx
@@ -98,6 +99,8 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
             {findDeck(state, hole).name} is now one short. <a href={`#/deck/${hole}/fill`}>Fill it ›</a>
           </p>
         )}
+
+        {!basic && !isCommander(deck, name) && <Decks ctx={ctx} name={name} info={info} except={deck.id} />}
 
         <label>Category
           <input value={category} onChange={e => setCategory(e.target.value)}

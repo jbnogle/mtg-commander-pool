@@ -7,7 +7,9 @@ import { money } from './DeckView'
 interface Props { name: string; info?: Info; close: () => void; hidePrice?: boolean; ctx?: Ctx }
 
 /** Put the card on, or take it off, each deck's wishlist. */
-function Decks({ ctx, name, info }: { ctx: Ctx; name: string; info?: Info }) {
+export function Decks({ ctx, name, info, except }: { ctx: Ctx; name: string; info?: Info; except?: string }) {
+  const decks = ctx.state.decks.filter(d => d.id !== except)
+  if (!decks.length) return null
   const data = info?.typeLine ? info : ctx.cache[printKey(name)]
   const card = { name, set: info?.typeLine ? info.set : undefined, cn: info?.typeLine ? info.cn : undefined }
   const add = (deckId: string) => {
@@ -16,8 +18,8 @@ function Decks({ ctx, name, info }: { ctx: Ctx; name: string; info?: Info }) {
   }
   return (
     <section>
-      <h3>Wishlists</h3>
-      {ctx.state.decks.map(d => {
+      <h3>{except ? 'Other decks' : 'Wishlists'}</h3>
+      {decks.map(d => {
         const c = findCard(d, name)
         const fit = colorFit(d, card, x => (x.name === name && data ? data : ctx.cache[printKey(x.name, x.set, x.cn)]))
         return (
