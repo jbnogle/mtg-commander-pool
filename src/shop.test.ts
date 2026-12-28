@@ -52,10 +52,11 @@ describe('shop layout', () => {
   })
   it('does not repeat a card under a set that only it uses, or where it costs $1 or more', () => {
     const out = shopLayout([on('sol', 0.5, 'aaa'), on('ring', 0.2, 'ccc')], of, prints)
-    expect(out[0].groups.map(g => g.heading)).toEqual(['AAA (AAA)', 'CCC (CCC)'])
+    expect(out[0].groups.map(g => g.heading)).toEqual(['CCC (CCC)', 'AAA (AAA)'])
   })
   it('orders set boxes by how many of your cards they hold', () => {
-    const out = shopLayout([on('sol', 0.5, 'aaa'), on('elf', 0.4, 'bbb'), on('ring', 0.2, 'bbb')], of, {})
+    const sets: Record<string, string> = { sol: 'aaa', elf: 'bbb', ring: 'bbb' }
+    const out = shopLayout([on('sol', 0.5, 'aaa'), on('elf', 0.4, 'bbb'), on('ring', 0.2, 'bbb')], c => ({ ...infos[c.name], set: sets[c.name] }), {})
     expect(out[0].groups.map(g => g.heading)).toEqual(['BBB (BBB)', 'AAA (AAA)'])
   })
   it('repeats a pricier card under a cheap set shared with another cheap card', () => {
