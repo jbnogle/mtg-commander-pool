@@ -6,7 +6,7 @@ import { collectTokens, fetchTokenPrints, fetchTokens, loadTokenPrints, loadToke
 import { colorStyle } from './colors'
 import { Preview } from './Preview'
 import { TokenSets } from './TokenSets'
-import { setList } from './TokenRow'
+import { TripButton, setList } from './TokenRow'
 
 export function Tokens({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const { state, cache, need, update } = ctx
@@ -67,6 +67,7 @@ export function Tokens({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
               {prints[t.key] && <i>{setList(prints[t.key].list) || 'No printings found'}</i>}
             </span>
           </button>
+          <TripButton ctx={ctx} tokenKey={t.key} label={t.info.name + (t.info.stats ? ` ${t.info.stats}` : '')} />
           <button aria-label={`Sets with ${t.info.name}${t.info.stats ? ` ${t.info.stats}` : ''}`} onClick={() => setFinding(t.key)}>Sets</button>
           <button aria-pressed={have.has(t.key)} className={have.has(t.key) ? 'mark have' : 'mark need'} onClick={() => toggle(t.key)}>
             {have.has(t.key) ? 'Have' : 'Need'}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { State, activeTrip, addToTrip, addTrip, deleteTrip, finishTrip, inActiveTrip, renameTrip, setActiveTrip, toggleTrip } from './model'
+import { State, activeTrip, inActiveTripToken, toggleTripToken, addToTrip, addTrip, deleteTrip, finishTrip, inActiveTrip, renameTrip, setActiveTrip, toggleTrip } from './model'
 
 const empty: State = { decks: [], owned: {}, basicsOwned: true }
 
@@ -26,5 +26,13 @@ describe('trip lists', () => {
     let s = addTrip(empty, 'T')
     s = addToTrip(s, activeTrip(s)!.id, ['A', 'B'])
     expect(activeTrip(finishTrip(s, activeTrip(s)!.id, ['b']))!.names).toEqual(['B'])
+  })
+  it('puts tokens on the list and clears the ones you got', () => {
+    let s = toggleTripToken(empty, 'spider|1/3')
+    s = toggleTripToken(s, 'food|')
+    expect(inActiveTripToken(s, 'spider|1/3')).toBe(true)
+    s = finishTrip(s, activeTrip(s)!.id, [], ['food|'])
+    expect(activeTrip(s)!.tokens).toEqual(['food|'])
+    expect(inActiveTripToken(toggleTripToken(s, 'food|'), 'food|')).toBe(false)
   })
 })

@@ -35,6 +35,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
   const onTrip = view === 'trip'
   const tokens = useNeededTokens(ctx, only ? [only] : state.decks)
   const neededTokens = showTokens && !onTrip ? tokens.needed : []
+  const tripTokens = onTrip && trip ? tokens.needed.filter(t => trip.tokens?.includes(t.key)) : []
   const everything = buyList(state, perDeck)
   const starOf = (name: string) => state.decks.some(d => (!only || d.id === only.id) && findCard(d, name)?.starred)
   const lines = (only ? forDeck(everything, only) : everything).filter(l => !onTrip || inActiveTrip(state, l.name)).map(l => ({ ...l, starred: starOf(l.name), price: cache[printKey(l.name, l.set, l.cn)]?.price ?? null }))
@@ -118,9 +119,10 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
   }
   const finish = () => {
     const before = trip!.names.length
-    const next = finishTrip(state, trip!.id, everything.map(l => l.name))
+    const beforeTokens = trip!.tokens?.length ?? 0
+    const next = finishTrip(state, trip!.id, everything.map(l => l.name), tokens.needed.map(t => t.key))
     update(next)
-    const gone = before - activeTrip(next)!.names.length
+    const gone = before + beforeTokens - activeTrip(next)!.names.length - (activeTrip(next)!.tokens?.length ?? 0)
     setNote(gone ? `Cleared ${gone} ${gone === 1 ? 'card' : 'cards'} you got. The rest stay on the list.` : 'Nothing to clear yet.')
   }
 
@@ -236,9 +238,13 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
       ))}
       {sort !== 'best' && sort !== 'shop' && neededTokens.length > 0 && <h3>Tokens</h3>}
       {sort !== 'best' && sort !== 'shop' && neededTokens.map(t => (
-        <TokenRow key={t.key} token={t} note={setList(tokens.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} finder={tokens} onGot={tokens.gotToken} />
+        <TokenRow key={t.key} token={t} note={setList(tokens.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} ctx={ctx} finder={tokens} onGot={tokens.gotToken} />
       ))}
-      {!lines.length && !neededTokens.length && <p className="muted">{onTrip ? 'Nothing on this list.' : 'Nothing to buy.'}</p>}
+      {onTrip && tripTokens.length > 0 && <h2>Tokens <small>{tripTokens.length} · usually in the bulk token boxes, or in any set box</small></h2>}
+      {onTrip && tripTokens.map(t => (
+        <TokenRow key={t.key} token={t} note={setList(tokens.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} ctx={ctx} finder={tokens} onGot={tokens.gotToken} />
+      ))}
+      {!lines.length && !neededTokens.length && !tripTokens.length && <p className="muted">{onTrip ? 'Nothing on this list.' : 'Nothing to buy.'}</p>}
       {shown && <Preview ctx={ctx} name={shown.name} info={cache[printKey(shown.name, shown.set, shown.cn)]} close={() => setOpen('')} />}
     </main>
   )

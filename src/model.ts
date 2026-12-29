@@ -27,7 +27,7 @@ export interface Deck {
 }
 
 /** A hand-picked shopping list for one trip. Cards are looked up by name, so a list never goes stale. */
-export interface Trip { id: string; name: string; names: string[] }
+export interface Trip { id: string; name: string; names: string[]; tokens?: string[] }
 
 export interface State {
   decks: Deck[]
@@ -355,11 +355,24 @@ export function toggleTrip(s: State, name: string): State {
   const t = activeTrip(base)!
   return hasName(t.names, name) ? removeFromTrip(base, t.id, name) : addToTrip(base, t.id, [name])
 }
-/** Drop cards from a list that you no longer need to buy. */
-export const finishTrip = (s: State, id: string, stillNeeded: string[]) =>
+export const inActiveTripToken = (s: State, tokenKey: string) => !!activeTrip(s)?.tokens?.includes(tokenKey)
+/** Add the token to the active list, or take it off. Makes a list called "Trip" if there isn't one. */
+export function toggleTripToken(s: State, tokenKey: string): State {
+  const base = activeTrip(s) ? s : addTrip(s, 'Trip')
+  const id = activeTrip(base)!.id
+  return change(base, n => {
+    const t = n.trips!.find(x => x.id === id)!
+    const list = t.tokens ?? []
+    t.tokens = list.includes(tokenKey) ? list.filter(k => k !== tokenKey) : [...list, tokenKey]
+  })
+}
+/** Drop cards (and tokens) from a list that you no longer need to buy. */
+export const finishTrip = (s: State, id: string, stillNeeded: string[], tokensStillNeeded?: string[]) =>
   change(s, n => {
     const t = n.trips?.find(x => x.id === id)
-    if (t) t.names = t.names.filter(x => hasName(stillNeeded, x))
+    if (!t) return
+    t.names = t.names.filter(x => hasName(stillNeeded, x))
+    if (tokensStillNeeded && t.tokens) t.tokens = t.tokens.filter(k => tokensStillNeeded.includes(k))
   })
 
 export const removeFromPool = (s: State, deckId: string, name: string) =>
