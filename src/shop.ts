@@ -57,7 +57,8 @@ export interface Section<T> {
   groups: { heading: string; lines: Placed<T>[] }[]
 }
 
-type Line = { name: string; qty: number; price: number | null; set?: string; cn?: string }
+type Line = { name: string; qty: number; price: number | null; set?: string; cn?: string; starred?: boolean }
+export type SetOrder = 'count' | 'name' | 'starred'
 
 /** The cheapest printing in each set, leaving out promos and the like unless asked for. */
 function stocked(prints: Print[], special: boolean) {
@@ -78,7 +79,7 @@ const heading = (l: { set?: string; cn?: string }, info?: Info) => setLabel(l, i
  * this card has a printing there under $1, since you'd find it in that box too.
  */
 export function shopLayout<T extends Line>(
-  lines: T[], infoOf: (l: T) => Info | undefined, prints: Prints = {}, special = false,
+  lines: T[], infoOf: (l: T) => Info | undefined, prints: Prints = {}, special = false, order: SetOrder = 'count',
 ): Section<T>[] {
   const own = (l: T) => (infoOf(l)?.set ?? l.set)?.toLowerCase()
   const cheap = lines.filter(l => tierOf(l.price) === 'cheap')
@@ -122,9 +123,12 @@ export function shopLayout<T extends Line>(
         for (const p of repeatsOf(l)) put(boxes.get(p.set)!, repeat(l, p))
       }
     }
-    // Set boxes: the one holding the most of your cards first. Color boxes keep the shop's order.
-    const ordered = [...groups].sort(([a, la], [b, lb]) =>
-      tier === 'cheap' || tier === 'none' ? lb.length - la.length || a.localeCompare(b) : boxRank(a) - boxRank(b) || a.localeCompare(b))
+    // Set boxes by your choice of order. Color boxes keep the shop's order.
+    const stars = (ls: Placed<T>[]) => ls.filter(l => l.starred).length
+    const bySets = ([a, la]: [string, Placed<T>[]], [b, lb]: [string, Placed<T>[]]) =>
+      (order === 'starred' ? stars(lb) - stars(la) : 0) || (order === 'name' ? 0 : lb.length - la.length) || a.localeCompare(b)
+    const ordered = [...groups].sort((x, y) =>
+      tier === 'cheap' || tier === 'none' ? bySets(x, y) : boxRank(x[0]) - boxRank(y[0]) || x[0].localeCompare(y[0]))
     return [{
       tier, title: TIER_TITLES[tier], count: mine.reduce((n, l) => n + l.qty, 0),
       total: mine.reduce((n, l) => n + (l.price ?? 0) * l.qty, 0),

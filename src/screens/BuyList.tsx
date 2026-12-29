@@ -12,7 +12,7 @@ import { BestSets } from './BestSets'
 import { TokenRow, setList } from './TokenRow'
 import { useNeededTokens } from './tokenHooks'
 import { bySet, collectorNumber, setLabel } from './sets'
-import { Placed, shopLayout } from '../shop'
+import { Placed, SetOrder, shopLayout } from '../shop'
 import { Print, Prints, asPrinting, fetchPrints, loadPrints } from '../printings'
 
 const RARITY: Record<string, string> = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', mythic: 'Mythic', special: 'Special', bonus: 'Bonus' }
@@ -90,6 +90,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
 
   const [prints, setPrints] = useState<Prints>(loadPrints)
   const [special, setSpecial] = useState(false)
+  const [order, setOrder] = useState<SetOrder>('count')
   const [looking, setLooking] = useState(false)
   const wanted = sort === 'shop' ? lines.map(l => key(l.name)).sort().join() : ''
   useEffect(() => {
@@ -102,7 +103,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
       .finally(() => { if (!stop) setLooking(false) })
     return () => { stop = true }
   }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
-  const sections = sort === 'shop' ? shopLayout(lines, info, prints, special) : []
+  const sections = sort === 'shop' ? shopLayout(lines, info, prints, special, order) : []
   const shown = lines.find(l => l.name === open)
 
   const addMany = (names: string[]) => {
@@ -205,6 +206,13 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
           <label className="check">
             <input type="checkbox" checked={special} onChange={e => setSpecial(e.target.checked)} />
             <span>Include promos, Secret Lair and The List</span>
+          </label>
+          <label>Order sets by
+            <select value={order} onChange={e => setOrder(e.target.value as SetOrder)}>
+              <option value="count">Most cards first</option>
+              <option value="name">Name (A to Z)</option>
+              <option value="starred">Most starred first</option>
+            </select>
           </label>
           {looking && <p className="muted" role="status">Looking up every printing…</p>}
         </>

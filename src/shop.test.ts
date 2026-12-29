@@ -68,4 +68,13 @@ describe('shop layout', () => {
     expect(out[0].count).toBe(1)
     expect(out[1].groups[0].lines[0].also).toEqual(['BBB'])
   })
+  it('orders set boxes by name, or by starred cards first', () => {
+    const sets: Record<string, string> = { sol: 'aaa', elf: 'bbb', ring: 'bbb' }
+    const of2 = (c: { name: string }) => ({ ...infos[c.name], set: sets[c.name], setName: sets[c.name].toUpperCase() })
+    const lines = [{ ...on('sol', 0.5, 'aaa'), starred: true }, on('elf', 0.4, 'bbb'), on('ring', 0.2, 'bbb')]
+    const heads = (order: 'count' | 'name' | 'starred') => shopLayout(lines, of2, {}, false, order)[0].groups.map(g => g.heading)
+    expect(heads('count')).toEqual(['BBB (BBB)', 'AAA (AAA)'])
+    expect(heads('name')).toEqual(['AAA (AAA)', 'BBB (BBB)'])
+    expect(heads('starred')).toEqual(['AAA (AAA)', 'BBB (BBB)'])
+  })
 })
