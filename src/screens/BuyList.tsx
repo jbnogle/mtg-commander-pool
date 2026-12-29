@@ -44,6 +44,13 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
   const cnOf = (l: (typeof lines)[number]) => collectorNumber(l, info(l))
   if (sort === 'set') lines.sort(bySet(info))
   else lines.sort((a, b) => Number(b.starred) - Number(a.starred))
+  // Cards on the trip list that aren't showing, and why.
+  const hidden = onTrip && trip
+    ? trip.names.filter(n => !lines.some(l => key(l.name) === key(n))).map(n => ({
+        name: n,
+        why: !everything.some(l => key(l.name) === key(n)) ? 'you already have it' : `not on ${only?.name}'s wishlist (deck filter)`,
+      }))
+    : []
   const total = lines.reduce((n, l) => n + (l.price ?? 0) * l.qty, 0)
   const unpriced = lines.filter(l => l.price == null).length
 
@@ -155,6 +162,11 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
           {note && <p className="muted" role="status">{note}</p>}
           {!trip && !naming && <p className="muted">No lists yet. Make one, or tap + Trip on any card to start one.</p>}
         </section>
+      )}
+      {hidden.length > 0 && (
+        <p className="muted" role="note">
+          Not showing: {hidden.map(h => `${h.name} (${h.why})`).join(', ')}.
+        </p>
       )}
       {!onTrip && note && <p className="muted" role="status">{note}</p>}
       <p className="counts"><strong>{lines.reduce((n, l) => n + l.qty, 0)} cards · {money(total)}</strong></p>
