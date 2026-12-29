@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { importDeck, parseExport } from './importer'
 import { buyList, deckCount, emptyState, findCard, moveCopy, wishlistCount, status, gotCopy, lostCopy, addOne, shortfall, forDeck,
-  State, addFromCollection, migrate, release, shelve, swapIn } from './model'
+  State, addFromCollection, migrate, release, restoreWishlist, shelve, swapIn } from './model'
 
 const A = `1x Test Queen (abc) 1 [Commander{top}] ^Have,#37d67a^
 1x Sol Ring (trc) 499 [Ramp] ^Have,#37d67a^
@@ -97,10 +97,20 @@ describe('buy list by deck', () => {
 describe('collection, deck and wishlist', () => {
   const card = (s: State, name: string) => findCard(s.decks[0], name)
 
-  it('moves a card taken out to the collection and remembers the deck', () => {
+  it('keeps a card taken out of a deck on that deck\'s wishlist, owned in the collection', () => {
     const s = release(load(), 'a', 'Cultivate')
-    expect(card(s, 'Cultivate')).toBeUndefined()
-    expect([s.owned.cultivate, s.wantedFor!.cultivate]).toEqual([1, ['a']])
+    expect(card(s, 'Cultivate')).toMatchObject({ qty: 1, inDeck: 0 })
+    expect(s.owned.cultivate).toBe(1)
+    expect(s.collection!.cultivate.name).toBe('Cultivate')
+  })
+  it('puts cards that older versions only noted in wantedFor back on the wishlist', () => {
+    const s = load()
+    const old = { ...s, wantedFor: { cultivate: ['a'] }, collection: { ...s.collection, cultivate: { name: 'Cultivate', category: 'Ramp' } } }
+    old.decks = old.decks.map(d => d.id === 'a' ? { ...d, cards: d.cards.filter(c => c.name !== 'Cultivate') } : d)
+    const fixed = restoreWishlist(old)
+    expect(findCard(fixed.decks[0], 'Cultivate')).toMatchObject({ qty: 1, inDeck: 0, category: 'Ramp' })
+    expect(fixed.wantedFor).toBeUndefined()
+    expect(restoreWishlist(fixed)).toBe(fixed)
   })
   it('keeps a lost card on the wishlist', () => {
     const s = lostCopy(load(), 'Cultivate', 'a')
@@ -120,8 +130,7 @@ describe('collection, deck and wishlist', () => {
   })
   it('can take an acquired card off the wishlist without placing it', () => {
     const s = shelve(load(), 'a', 'Three Visits')
-    expect(card(s, 'Three Visits')).toBeUndefined()
-    expect(s.wantedFor!['three visits']).toEqual(['a'])
+    expect(card(s, 'Three Visits')).toMatchObject({ qty: 1, inDeck: 0 })
   })
 })
 
@@ -139,9 +148,8 @@ describe('converting old data', () => {
     ],
   }
   const s = migrate(old)
-  it('moves owned but unused cards to the collection', () => {
-    expect(s.decks[0].cards.map(c => c.name)).toEqual(['Boss', 'Sol Ring', 'Wanted'])
-    expect(s.wantedFor).toEqual({ spare: ['a'] })
+  it('keeps owned but unused cards on the wishlist and remembers them in the collection', () => {
+    expect(s.decks[0].cards.map(c => c.name)).toEqual(['Boss', 'Sol Ring', 'Spare', 'Wanted'])
     expect(s.collection!.spare.name).toBe('Spare')
   })
   it('keeps cards held by another deck on the wishlist and loses nothing owned', () => {

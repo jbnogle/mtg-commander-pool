@@ -1,4 +1,4 @@
-import { State, emptyState, migrate } from './model'
+import { State, emptyState, migrate, restoreWishlist } from './model'
 
 const KEY = 'mtg-commander-pool-v1'
 export const OLD_BACKUP = `${KEY}-before-redesign`
@@ -15,7 +15,11 @@ export function load(): State {
   try {
     const s = JSON.parse(raw)
     if (isState(s)) {
-      if (s.version === 2) return s
+      if (s.version === 2) {
+        const fixed = restoreWishlist(s)
+        if (fixed !== s) save(fixed)
+        return fixed
+      }
       // Keep the data exactly as it was before converting it.
       if (!localStorage.getItem(OLD_BACKUP)) localStorage.setItem(OLD_BACKUP, raw)
       const next = migrate(s)

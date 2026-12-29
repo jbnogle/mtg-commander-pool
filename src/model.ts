@@ -139,7 +139,7 @@ export const putInDeck = (s: State, deckId: string, name: string) =>
     if (c) place(n, d, c)
   })
 
-/** Take one copy out of a deck. It goes to the collection, not back on the wishlist. */
+/** Take one copy out of a deck. You still own it, and a card you picked for this deck stays on its wishlist. */
 export const release = (s: State, deckId: string, name: string) =>
   change(s, n => {
     const d = findDeck(n, deckId)
@@ -147,23 +147,20 @@ export const release = (s: State, deckId: string, name: string) =>
     if (!c || !c.inDeck) return
     c.inDeck -= 1
     if (isCommander(d, name)) return
-    c.qty -= 1
-    if (c.extra) c.extra -= 1
     remember(n, c)
-    if (!c.borrowed) setWanted(n, name, deckId, true)
-    prune(d)
+    // Fillers and basics came from the collection, so they go back to it.
+    if (c.borrowed || isBasic(name)) {
+      c.qty -= 1
+      if (c.extra) c.extra -= 1
+      prune(d)
+    }
   })
 
-/** Drop one wishlist copy because it now sits in the collection. */
+/** A wishlist card you now own but aren't playing: it stays on the wishlist, and the collection remembers its printing. */
 export const shelve = (s: State, deckId: string, name: string) =>
   change(s, n => {
-    const d = findDeck(n, deckId)
-    const c = findCard(d, name)
-    if (!c || c.qty <= c.inDeck || isCommander(d, name)) return
-    c.qty -= 1
-    remember(n, c)
-    setWanted(n, name, deckId, true)
-    prune(d)
+    const c = findCard(findDeck(n, deckId), name)
+    if (c && !isCommander(findDeck(n, deckId), name)) remember(n, c)
   })
 
 /** One more copy into the deck, raising the quantity if the card allows it. */
@@ -277,13 +274,25 @@ export function shelveOwned(n: State, d: Deck, only?: Set<string>) {
       place(n, d, c)
       continue
     }
-    const spare = Math.min(c.qty - c.inDeck, freeCopies(n, c.name))
-    if (spare <= 0) continue
-    c.qty -= spare
-    remember(n, c)
-    setWanted(n, c.name, d.id, true)
+    // Owned copies stay on the wishlist, which shows them as in the collection.
+    if (n.owned[key(c.name)]) remember(n, c)
   }
-  prune(d)
+}
+
+/** Older versions took released cards off the wishlist and only noted the deck. Put them back. */
+export const restoreWishlist = (s: State): State => {
+  if (!Object.keys(s.wantedFor ?? {}).length) return s
+  return change(s, n => {
+    for (const [k, ids] of Object.entries(n.wantedFor ?? {})) {
+      for (const id of ids) {
+        const d = n.decks.find(x => x.id === id)
+        const saved = n.collection?.[k]
+        if (!d || !saved || findCard(d, saved.name)) continue
+        d.cards.push({ name: saved.name, set: saved.set, cn: saved.cn, category: saved.category ?? 'Other', qty: 1, inDeck: 0 })
+      }
+    }
+    delete n.wantedFor
+  })
 }
 
 /** Bring data from the pool design up to the collection-and-wishlist design. */
