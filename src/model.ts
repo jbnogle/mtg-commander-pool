@@ -79,6 +79,10 @@ export function freeCopies(s: State, name: string): number {
   return Math.max(0, (s.owned[key(name)] ?? 0) - used)
 }
 
+/** Other decks that have this card on their wishlist, still waiting for a copy. */
+export const wantedBy = (s: State, name: string, deckId: string) =>
+  s.decks.filter(d => d.id !== deckId && (findCard(d, name)?.qty ?? 0) > (findCard(d, name)?.inDeck ?? 0))
+
 export type Status = 'have' | 'elsewhere' | 'need'
 
 export function status(s: State, deck: Deck, c: DeckCard): Status {

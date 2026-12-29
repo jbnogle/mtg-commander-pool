@@ -2,7 +2,7 @@ import { SearchInput } from './SearchInput'
 import { colorStyle } from './colors'
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
-import { inActiveTrip, toggleTrip, setStar, DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, findDeck, freeCopies, holders, key, wishlistCount } from '../model'
+import { isBasic, isCommander, wantedBy, inActiveTrip, toggleTrip, setStar, DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, findDeck, freeCopies, holders, key, wishlistCount } from '../model'
 import { printKey } from '../scryfall'
 import { OFF_COLOR } from '../legal'
 import { CardSearch } from './CardSearch'
@@ -101,6 +101,9 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
                       {count(c) > 1 ? `${count(c)}× ` : ''}{c.name}
                       <i>{info(c)?.typeLine}</i>
                       {act?.label && <em className={act.tone}>{act.label}</em>}
+                      {c.inDeck > 0 && !isBasic(c.name) && !isCommander(deck, c.name) && wantedBy(ctx.state, c.name, deck.id).length > 0 && (
+                        <em className="need">Wanted by {wantedBy(ctx.state, c.name, deck.id).map(x => x.name).join(', ')}</em>
+                      )}
                       {c.ownCopy && c.qty > c.inDeck && <em className="need">Own copy</em>}
                       {!act && c.borrowed && <em className="have">From collection</em>}
                       {!act && ctx.fit(deck, c) === 'off' && <em className="need">{OFF_COLOR}</em>}
