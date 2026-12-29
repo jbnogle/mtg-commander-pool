@@ -10,6 +10,7 @@ export interface DeckCard {
   category: string
   borrowed?: boolean // filled in from the collection rather than picked for this deck
   starred?: boolean // most wanted for this deck
+  ownCopy?: boolean // wants a copy of its own, not one borrowed from another deck
   extra?: number // basic lands added as fillers on top of the ones picked
 }
 
@@ -82,6 +83,7 @@ export type Status = 'have' | 'elsewhere' | 'need'
 
 export function status(s: State, deck: Deck, c: DeckCard): Status {
   if (c.inDeck >= c.qty || freeCopies(s, c.name) > 0) return 'have'
+  if (c.ownCopy) return 'need'
   return holders(s, c.name, deck.id).length ? 'elsewhere' : 'need'
 }
 
@@ -209,7 +211,9 @@ export function gotCopy(s: State, deckId: string, name: string): State {
     const c = findCard(findDeck(n, deckId), name)
     if (c) remember(n, c)
   })
-  return putInDeck(next, deckId, name)
+  const put = putInDeck(next, deckId, name)
+  const c = findCard(findDeck(put, deckId), name)
+  return c && c.inDeck >= c.qty && c.ownCopy ? updateCard(put, deckId, name, { ownCopy: undefined }) : put
 }
 
 /** The user no longer has one copy. Pull it from a deck if every copy was in use. */
@@ -387,6 +391,14 @@ export function buyList(s: State, perDeckCopies: boolean): BuyLine[] {
       ...line,
       qty: Math.max(0, (perDeckCopies ? total : most) - (s.owned[k] ?? 0)),
     }))
+    .map(l => {
+      // Wishlist cards that want their own copy: buy what the free copies don't cover.
+      const own = s.decks.reduce((n, d) => {
+        const c = findCard(d, l.name)
+        return n + (c?.ownCopy ? Math.max(0, c.qty - c.inDeck) : 0)
+      }, 0)
+      return own ? { ...l, qty: Math.max(l.qty, own - freeCopies(s, l.name)) } : l
+    })
     .filter(l => l.qty > 0)
 }
 

@@ -101,6 +101,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
                       {count(c) > 1 ? `${count(c)}× ` : ''}{c.name}
                       <i>{info(c)?.typeLine}</i>
                       {act?.label && <em className={act.tone}>{act.label}</em>}
+                      {c.ownCopy && c.qty > c.inDeck && <em className="need">Own copy</em>}
                       {!act && c.borrowed && <em className="have">From collection</em>}
                       {!act && ctx.fit(deck, c) === 'off' && <em className="need">{OFF_COLOR}</em>}
                     </span>

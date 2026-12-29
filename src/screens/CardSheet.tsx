@@ -100,6 +100,13 @@ export function CardSheet({ ctx, deck, name, close }: { ctx: Ctx; deck: Deck; na
           </p>
         )}
 
+        {!basic && card.qty > card.inDeck && (
+          <label className="check">
+            <input type="checkbox" checked={!!card.ownCopy}
+              onChange={e => update(updateCard(state, deck.id, name, { ownCopy: e.target.checked || undefined }))} />
+            <span>Buy a copy for this deck <small>(don't borrow one from another deck)</small></span>
+          </label>
+        )}
         {!basic && !isCommander(deck, name) && <Decks ctx={ctx} name={name} info={info} except={deck.id} />}
 
         <label>Category
