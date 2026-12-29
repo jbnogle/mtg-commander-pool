@@ -5,7 +5,7 @@ import { Print, Prints, bestSets, fetchPrints, loadPrints } from '../printings'
 import { key } from '../model'
 import { money } from './DeckView'
 import { Preview } from './Preview'
-import { DeckToken } from '../tokens'
+import { DeckToken, TokenPrints } from '../tokens'
 import { TokenRow, setList } from './TokenRow'
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
   items: { name: string; qty: number; starred?: boolean; category?: string; colors?: string[] }[]
   onGot: (name: string, print: Print) => void
   onStar: (name: string, starred: boolean) => void
-  tokens?: { needed: DeckToken[]; prints: Record<string, { list: Print[] }>; gotToken: (key: string) => void }
+  tokens?: { needed: DeckToken[]; prints: TokenPrints; gotToken: (key: string) => void }
 }
 
 export function BestSets({ ctx, items, onGot, onStar, tokens }: Props) {
@@ -94,14 +94,14 @@ export function BestSets({ ctx, items, onGot, onStar, tokens }: Props) {
             </div>
           ))}
           {tokensIn(g.set).map(({ token, print }) => (
-            <TokenRow key={token.key} token={token} print={print} note={`#${print.cn} · For ${token.sources.join(', ')}`} onGot={tokens!.gotToken} />
+            <TokenRow key={token.key} token={token} print={print} note={`#${print.cn} · For ${token.sources.join(', ')}`} finder={tokens!} onGot={tokens!.gotToken} />
           ))}
         </section>
         )
       })}
       {elsewhere.length > 0 && <h4>Tokens not in these sets</h4>}
       {elsewhere.map(t => (
-        <TokenRow key={t.key} token={t} note={setList(tokens!.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} onGot={tokens!.gotToken} />
+        <TokenRow key={t.key} token={t} note={setList(tokens!.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} finder={tokens!} onGot={tokens!.gotToken} />
       ))}
       {missing.length > 0 && !error && <p className="muted">No printings found for: {missing.join(', ')}.</p>}
       {open && (

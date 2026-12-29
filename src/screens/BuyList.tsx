@@ -236,7 +236,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
       ))}
       {sort !== 'best' && sort !== 'shop' && neededTokens.length > 0 && <h3>Tokens</h3>}
       {sort !== 'best' && sort !== 'shop' && neededTokens.map(t => (
-        <TokenRow key={t.key} token={t} note={setList(tokens.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} onGot={tokens.gotToken} />
+        <TokenRow key={t.key} token={t} note={setList(tokens.prints[t.key]?.list) || `For ${t.sources.join(', ')}`} finder={tokens} onGot={tokens.gotToken} />
       ))}
       {!lines.length && !neededTokens.length && <p className="muted">{onTrip ? 'Nothing on this list.' : 'Nothing to buy.'}</p>}
       {shown && <Preview ctx={ctx} name={shown.name} info={cache[printKey(shown.name, shown.set, shown.cn)]} close={() => setOpen('')} />}

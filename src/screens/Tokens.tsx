@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
 import { Deck } from '../model'
 import { Info, printKey } from '../scryfall'
-import { collectTokens, fetchTokens, loadTokens } from '../tokens'
+import { collectTokens, fetchTokenPrints, fetchTokens, loadTokenPrints, loadTokens } from '../tokens'
 import { colorStyle } from './colors'
 import { Preview } from './Preview'
+import { TokenSets } from './TokenSets'
+import { setList } from './TokenRow'
 
 export function Tokens({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const { state, cache, need, update } = ctx
@@ -13,6 +15,8 @@ export function Tokens({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [open, setOpen] = useState<Info | null>(null)
+  const [prints, setPrints] = useState(loadTokenPrints)
+  const [finding, setFinding] = useState('')
 
   const refs = deck.cards.map(c => `${c.name}|${c.set}|${c.cn}`).join()
   useEffect(() => { void need(deck.cards) }, [refs, need, attempt]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -27,6 +31,11 @@ export function Tokens({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
 
   const list = collectTokens(deck, info, tokens, onlyInDeck)
   const have = new Set(state.haveTokens ?? [])
+  const needed = list.filter(t => !have.has(t.key))
+  const wantedPrints = list.map(t => t.key).join()
+  useEffect(() => {
+    if (list.length) fetchTokenPrints(list).then(setPrints).catch(() => undefined)
+  }, [wantedPrints]) // eslint-disable-line react-hooks/exhaustive-deps
   const loading = !error && !ctx.offline &&
     (deck.cards.some(c => info(c)?.tokens === undefined) || ids.some(id => !tokens[id]))
 
@@ -55,14 +64,19 @@ export function Tokens({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
               {t.info.name}{t.info.stats ? ` ${t.info.stats}` : ''}
               <i>{t.info.typeLine}</i>
               <i>From: {t.sources.join(', ')}</i>
+              {prints[t.key] && <i>{setList(prints[t.key].list) || 'No printings found'}</i>}
             </span>
           </button>
+          <button aria-label={`Sets with ${t.info.name}${t.info.stats ? ` ${t.info.stats}` : ''}`} onClick={() => setFinding(t.key)}>Sets</button>
           <button aria-pressed={have.has(t.key)} className={have.has(t.key) ? 'mark have' : 'mark need'} onClick={() => toggle(t.key)}>
             {have.has(t.key) ? 'Have' : 'Need'}
           </button>
         </div>
       ))}
       {!loading && !list.length && <p className="muted">No tokens found for these cards.</p>}
+      {finding && list.find(t => t.key === finding) && (
+        <TokenSets token={list.find(t => t.key === finding)!} finder={{ needed, prints }} close={() => setFinding('')} />
+      )}
       {open && <Preview name={open.name} info={open} hidePrice close={() => setOpen(null)} />}
     </main>
   )

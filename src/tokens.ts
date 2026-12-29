@@ -75,7 +75,7 @@ export function parentSet(set: string, setName: string) {
 
 const PRINTS = 'mtg-token-prints-v1'
 const DAY = 24 * 60 * 60 * 1000
-type TokenPrints = Record<string, { at: number; list: Print[] }>
+export type TokenPrints = Record<string, { at: number; list: Print[] }>
 
 export function loadTokenPrints(): TokenPrints {
   try {
