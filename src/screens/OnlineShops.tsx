@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Ctx } from '../App'
+import { DEFAULT_SHOPS } from '../defaultShops'
 import { OnlineShop, ShopResult, checkShop, rankShops, shopDomain, summary } from '../onlineShops'
 import { money } from './DeckView'
 
@@ -8,7 +9,7 @@ const niceName = (domain: string) => domain.replace(/^www\./, '').replace(/\.(co
 /** Look the trip list up at online card shops. Only for the list you're on. */
 export function OnlineShops({ ctx, names }: { ctx: Ctx; names: string[] }) {
   const { state, update } = ctx
-  const shops = state.onlineShops ?? []
+  const shops = state.onlineShops ?? DEFAULT_SHOPS
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const [results, setResults] = useState<ShopResult[] | null>(null)
