@@ -9,6 +9,7 @@ import { printKey } from '../scryfall'
 import { money } from './DeckView'
 import { Preview } from './Preview'
 import { BestSets } from './BestSets'
+import { OnlineShops } from './OnlineShops'
 import { TokenRow, setList } from './TokenRow'
 import { useNeededTokens } from './tokenHooks'
 import { bySet, collectorNumber, setLabel } from './sets'
@@ -163,6 +164,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
             )}
           </div>
           {note && <p className="muted" role="status">{note}</p>}
+          {trip && !naming && <OnlineShops ctx={ctx} names={lines.map(l => l.name)} />}
           {!trip && !naming && <p className="muted">No lists yet. Make one, or tap + Trip on any card to start one.</p>}
         </section>
       )}

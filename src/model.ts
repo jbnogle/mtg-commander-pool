@@ -37,6 +37,7 @@ export interface State {
   version?: number
   collection?: Record<string, Owned> // key(name) -> what to show for an owned card
   trips?: Trip[]
+  onlineShops?: { domain: string; name: string }[] // Shopify storefronts to check a trip list against
   activeTrip?: string // the list that + Trip buttons add to
   wantedFor?: Record<string, string[]> // key(name) -> decks that wanted it, though it isn't in them
 }
