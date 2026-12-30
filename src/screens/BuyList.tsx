@@ -164,7 +164,7 @@ export function BuyList({ ctx }: { ctx: Ctx }) {
             )}
           </div>
           {note && <p className="muted" role="status">{note}</p>}
-          {trip && !naming && <OnlineShops ctx={ctx} names={lines.map(l => l.name)} />}
+          {trip && !naming && <OnlineShops ctx={ctx} names={lines.map(l => l.name)} tokens={tripTokens} />}
           {!trip && !naming && <p className="muted">No lists yet. Make one, or tap + Trip on any card to start one.</p>}
         </section>
       )}

@@ -3,7 +3,10 @@
 export interface OnlineShop { domain: string; name: string }
 export interface Listing {
   title: string; url: string; price: number; was: number | null; available: boolean; variant: string
+  size?: 'match' | 'unknown' // tokens only: does the title give the size you want
 }
+/** Something to look for: a card, or a token with the size you need. */
+export interface Want { label: string; name: string; token?: { stats: string } }
 export interface ShopHit { name: string; listings: Listing[] }
 export interface ShopResult { shop: OnlineShop; hits: ShopHit[]; failed: string }
 
@@ -27,6 +30,24 @@ export function titleHasCard(title: string, card: string) {
   return !NOT_A_SINGLE.test(t.replace(front, ''))
 }
 
+const SIZE = /(\d+|\*)\s*\/\s*(\d+|\*)/
+
+/** Is this a listing for the token? A different size in the title rules it out; no size leaves it unknown. */
+export function tokenMatch(title: string, name: string, stats: string): 'match' | 'unknown' | null {
+  const t = plain(title)
+  const front = plain(name.split(' // ')[0])
+  if (!front || !` ${t} `.includes(` ${front} `) || !/\b(token|emblem)\b/.test(t) || NOT_A_SINGLE.test(t)) return null
+  const size = SIZE.exec(title)
+  if (!size) return 'unknown'
+  return stats && size[0].replace(/\s/g, '') === stats.replace(/\s/g, '') ? 'match' : null
+}
+
+/** The listing's fit for what you want, or null if it isn't that. */
+function fit(title: string, want: Want): Listing['size'] | null | undefined {
+  if (want.token) return tokenMatch(title, want.name, want.token.stats)
+  return titleHasCard(title, want.name) ? undefined : null
+}
+
 interface Suggested {
   title?: string; url?: string; price?: string | number; available?: boolean
   compare_at_price_max?: string | number
@@ -35,11 +56,12 @@ interface Suggested {
 const num = (v: unknown) => (v == null || v === '' ? NaN : Number(v))
 
 /** Turn a /search/suggest.json answer into listings for one card. */
-export function parseSuggest(json: unknown, card: string, domain: string): Listing[] {
+export function parseSuggest(json: unknown, want: Want, domain: string): Listing[] {
   const products = ((json as { resources?: { results?: { products?: Suggested[] } } })?.resources?.results?.products) ?? []
   const out: Listing[] = []
   for (const p of products) {
-    if (!p.title || !titleHasCard(p.title, card)) continue
+    const size = p.title ? fit(p.title, want) : null
+    if (!p.title || size === null) continue
     const v = p.variants?.[0]
     const price = num(v?.price ?? p.price)
     if (!Number.isFinite(price)) continue
@@ -51,6 +73,7 @@ export function parseSuggest(json: unknown, card: string, domain: string): Listi
       was: Number.isFinite(wasRaw) && wasRaw > price ? wasRaw : null,
       available: v?.available ?? p.available ?? false,
       variant: v?.title && v.title !== 'Default Title' ? v.title : '',
+      ...(size && { size }),
     })
   }
   return out
@@ -61,17 +84,19 @@ interface GqlProduct {
   priceRange?: { minVariantPrice?: { amount?: string } }
   compareAtPriceRange?: { minVariantPrice?: { amount?: string } }
 }
-export function parseGraphql(json: unknown, card: string, domain: string): Listing[] {
+export function parseGraphql(json: unknown, want: Want, domain: string): Listing[] {
   const nodes = ((json as { data?: { search?: { nodes?: GqlProduct[] } } })?.data?.search?.nodes) ?? []
   const out: Listing[] = []
   for (const p of nodes) {
-    if (!p.title || !titleHasCard(p.title, card)) continue
+    const size = p.title ? fit(p.title, want) : null
+    if (!p.title || size === null) continue
     const price = num(p.priceRange?.minVariantPrice?.amount)
     if (!Number.isFinite(price)) continue
     const was = num(p.compareAtPriceRange?.minVariantPrice?.amount)
     out.push({
       title: p.title, url: p.onlineStoreUrl ?? `https://${domain}/products/${p.handle ?? ''}`, price,
       was: Number.isFinite(was) && was > price ? was : null, available: !!p.availableForSale, variant: '',
+      ...(size && { size }),
     })
   }
   return out
@@ -81,8 +106,8 @@ type Fetcher = typeof fetch
 const GQL = `query($q:String!){search(query:$q,first:10,types:PRODUCT){nodes{... on Product{title handle onlineStoreUrl availableForSale priceRange{minVariantPrice{amount}} compareAtPriceRange{minVariantPrice{amount}}}}}}`
 
 /** Look one card up at one shop. Throws if the shop won't answer this app. */
-export async function searchShop(domain: string, card: string, f: Fetcher = fetch): Promise<Listing[]> {
-  const q = card.split(' // ')[0]
+export async function searchShop(domain: string, want: Want, f: Fetcher = fetch): Promise<Listing[]> {
+  const q = want.token ? `${want.name.split(' // ')[0]} token` : want.name.split(' // ')[0]
   try {
     const url = `https://${domain}/search/suggest.json?q=${encodeURIComponent(q)}&resources[type]=product&resources[limit]=10&resources[options][unavailable_products]=last`
     let r = await f(url)
@@ -91,7 +116,7 @@ export async function searchShop(domain: string, card: string, f: Fetcher = fetc
       r = await f(url)
     }
     if (!r.ok) throw new Error(`HTTP ${r.status}`)
-    return parseSuggest(await r.json(), card, domain)
+    return parseSuggest(await r.json(), want, domain)
   } catch (first) {
     // Some shops block the plain search address but allow Shopify's storefront API.
     try {
@@ -102,7 +127,7 @@ export async function searchShop(domain: string, card: string, f: Fetcher = fetc
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       const json = await r.json()
       if (json.errors) throw new Error('the shop refused the search')
-      return parseGraphql(json, card, domain)
+      return parseGraphql(json, want, domain)
     } catch {
       throw first
     }
@@ -110,22 +135,23 @@ export async function searchShop(domain: string, card: string, f: Fetcher = fetc
 }
 
 /** Cheapest listing first, in stock before out of stock. */
-export const bestFirst = (a: Listing, b: Listing) => Number(b.available) - Number(a.available) || a.price - b.price
+export const bestFirst = (a: Listing, b: Listing) =>
+  Number(b.available) - Number(a.available) || Number(b.size === 'match') - Number(a.size === 'match') || a.price - b.price
 
 /** Search every card at one shop, a few at a time. A shop that never answers is reported, not retried forever. */
 export async function checkShop(
-  shop: OnlineShop, cards: string[], f: Fetcher = fetch, progress: () => void = () => undefined,
+  shop: OnlineShop, wants: Want[], f: Fetcher = fetch, progress: () => void = () => undefined,
 ): Promise<ShopResult> {
   const hits: ShopHit[] = []
   let failed = ''
   let errors = 0
   let next = 0
   const worker = async () => {
-    while (next < cards.length && errors < 3) {
-      const name = cards[next++]
+    while (next < wants.length && errors < 3) {
+      const want = wants[next++]
       try {
-        const listings = (await searchShop(shop.domain, name, f)).sort(bestFirst)
-        if (listings.length) hits.push({ name, listings })
+        const listings = (await searchShop(shop.domain, want, f)).sort(bestFirst)
+        if (listings.length) hits.push({ name: want.label, listings })
       } catch (e) {
         errors++
         failed = e instanceof Error && !/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? e.message : "blocked this app's request"
@@ -134,7 +160,7 @@ export async function checkShop(
     }
   }
   await Promise.all([worker(), worker(), worker()])
-  const order = new Map(cards.map((c, i) => [c, i]))
+  const order = new Map(wants.map((w, i) => [w.label, i]))
   hits.sort((a, b) => order.get(a.name)! - order.get(b.name)!)
   return { shop, hits, failed: errors >= 3 || (!hits.length && errors > 0) ? failed : '' }
 }

@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Ctx } from '../App'
 import { DEFAULT_SHOPS } from '../defaultShops'
-import { OnlineShop, ShopResult, checkShop, rankShops, shopDomain, summary } from '../onlineShops'
+import { DeckToken } from '../tokens'
+import { OnlineShop, ShopResult, Want, checkShop, rankShops, shopDomain, summary } from '../onlineShops'
 import { money } from './DeckView'
 
 const niceName = (domain: string) => domain.replace(/^www\./, '').replace(/\.(com|net|org|shop|store|myshopify\.com)$/, '')
 
 /** Look the trip list up at online card shops. Only for the list you're on. */
-export function OnlineShops({ ctx, names }: { ctx: Ctx; names: string[] }) {
+export function OnlineShops({ ctx, names, tokens = [] }: { ctx: Ctx; names: string[]; tokens?: DeckToken[] }) {
   const { state, update } = ctx
   const shops = state.onlineShops ?? DEFAULT_SHOPS
   const [draft, setDraft] = useState('')
@@ -15,7 +16,11 @@ export function OnlineShops({ ctx, names }: { ctx: Ctx; names: string[] }) {
   const [results, setResults] = useState<ShopResult[] | null>(null)
   const [done, setDone] = useState(0)
   const [running, setRunning] = useState(false)
-  const unique = [...new Set(names)]
+  const wants: Want[] = [
+    ...[...new Set(names)].map(name => ({ label: name, name })),
+    ...tokens.map(t => ({ label: `${t.info.name}${t.info.stats ? ` ${t.info.stats}` : ''} token`, name: t.info.name, token: { stats: t.info.stats ?? '' } })),
+  ]
+  const unique = wants.map(w => w.label)
 
   const add = () => {
     const domain = shopDomain(draft)
@@ -30,7 +35,7 @@ export function OnlineShops({ ctx, names }: { ctx: Ctx; names: string[] }) {
   }
   const run = async () => {
     setRunning(true); setDone(0); setResults(null)
-    const all = await Promise.all(shops.map(s => checkShop(s, unique, fetch, () => setDone(n => n + 1))))
+    const all = await Promise.all(shops.map(s => checkShop(s, wants, fetch, () => setDone(n => n + 1))))
     setResults(rankShops(all))
     setRunning(false)
   }
@@ -39,7 +44,7 @@ export function OnlineShops({ ctx, names }: { ctx: Ctx; names: string[] }) {
   return (
     <details className="online">
       <summary>Shop online ({shops.length} {shops.length === 1 ? 'shop' : 'shops'})</summary>
-      <p className="muted">Checks the cards on this list at online card shops that run on Shopify. Matches are by card name, so check the printing and condition on the shop's page.</p>
+      <p className="muted">Checks the cards and tokens on this list at online card shops that run on Shopify. Matches are by card name, so check the printing and condition on the shop's page.</p>
       {shops.map(s => (
         <div className="line" key={s.domain}>
           <span>{s.name}<i>{s.domain}</i></span>
@@ -53,7 +58,7 @@ export function OnlineShops({ ctx, names }: { ctx: Ctx; names: string[] }) {
       <div className="chips">
         <button onClick={add} disabled={!draft.trim()}>Add shop</button>
         <button className="primary" disabled={running || !shops.length || !unique.length} onClick={() => void run()}>
-          Check {unique.length} {unique.length === 1 ? 'card' : 'cards'}
+          Check {unique.length} {unique.length === 1 ? 'item' : 'items'}
         </button>
       </div>
       {error && <p className="warn">{error}</p>}
@@ -77,6 +82,7 @@ export function OnlineShops({ ctx, names }: { ctx: Ctx; names: string[] }) {
                         <a href={best.url} target="_blank" rel="noreferrer">{h.name}</a>
                         <i>{best.title}{best.variant ? ` · ${best.variant}` : ''}</i>
                         {!best.available && <i>Out of stock</i>}
+                        {best.size === 'unknown' && <i>Size not in the title, check the listing</i>}
                         {h.listings.length > 1 && <i>+{h.listings.length - 1} more {h.listings.length === 2 ? 'listing' : 'listings'} on the shop</i>}
                       </span>
                       <small>{money(best.price)}{best.was && <> <em className="need">Sale, was {money(best.was)}</em></>}</small>
