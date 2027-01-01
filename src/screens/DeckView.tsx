@@ -2,7 +2,7 @@ import { SearchInput } from './SearchInput'
 import { colorStyle } from './colors'
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
-import { isBasic, isCommander, wantedBy, inActiveTrip, toggleTrip, setStar, DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, findDeck, freeCopies, holders, key, wishlistCount } from '../model'
+import { inOtherDecks, isBasic, isCommander, wantedBy, inActiveTrip, toggleTrip, setStar, DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, findDeck, freeCopies, holders, key, wishlistCount } from '../model'
 import { printKey } from '../scryfall'
 import { OFF_COLOR } from '../legal'
 import { CardSearch } from './CardSearch'
@@ -81,6 +81,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         <button role="tab" aria-selected={tab === 'wish'} onClick={() => setTab('wish')}>Wishlist {wishlistCount(deck)}</button>
       </div>
       {note && <p className="muted" role="status">{note}</p>}
+      {tab === 'wish' && <InOtherDecks ctx={ctx} deck={deck} />}
       <div className="filter">
         <SearchInput type="search" aria-label="Filter the cards below" placeholder="⌕ Filter the cards below by name or type"
           value={query} onChange={setQuery} />
@@ -166,5 +167,23 @@ function AddCard({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
           undo: s => ({ ...s, decks: s.decks.map(d => (d.id === deck.id ? deck : d)) }),
         }
       }} />
+  )
+}
+
+/** How many wishlist cards are sitting in other decks, and where. */
+function InOtherDecks({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
+  const { cards, decks } = inOtherDecks(ctx.state, deck)
+  if (!cards.length) return null
+  return (
+    <details className="elsewhere">
+      <summary>{cards.length} {cards.length === 1 ? 'card' : 'cards'} in other decks</summary>
+      {decks.map(r => (
+        <div className="line" key={r.deck.id}>
+          <span>{r.deck.name}<i>{r.cards.join(', ')}</i></span>
+          <small>{r.cards.length}</small>
+        </div>
+      ))}
+      {decks.reduce((n, r) => n + r.cards.length, 0) > cards.length && <p className="muted">A card in two decks is counted under each.</p>}
+    </details>
   )
 }

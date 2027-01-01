@@ -92,6 +92,25 @@ export function status(s: State, deck: Deck, c: DeckCard): Status {
   return holders(s, c.name, deck.id).length ? 'elsewhere' : 'need'
 }
 
+/**
+ * Wishlist cards that are only available by taking them out of another deck, and which decks hold them.
+ * `cards` counts each card once; a card held by two decks shows under both.
+ */
+export function inOtherDecks(s: State, deck: Deck) {
+  const byDeck = new Map<string, { deck: Deck; cards: string[] }>()
+  const cards: string[] = []
+  for (const c of deck.cards) {
+    if (c.qty <= c.inDeck || status(s, deck, c) !== 'elsewhere') continue
+    cards.push(c.name)
+    for (const d of holders(s, c.name, deck.id)) {
+      const row = byDeck.get(d.id) ?? { deck: d, cards: [] }
+      row.cards.push(c.name)
+      byDeck.set(d.id, row)
+    }
+  }
+  return { cards, decks: [...byDeck.values()].sort((a, b) => b.cards.length - a.cards.length || a.deck.name.localeCompare(b.deck.name)) }
+}
+
 /** Copies this deck still has to get hold of. */
 export const shortfall = (s: State, c: DeckCard) =>
   Math.max(0, c.qty - c.inDeck - Math.min(c.qty, freeCopies(s, c.name)))
