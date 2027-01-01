@@ -2,7 +2,7 @@ import { SearchInput } from './SearchInput'
 import { colorStyle } from './colors'
 import { useEffect, useState } from 'react'
 import { Ctx } from '../App'
-import { inOtherDecks, isBasic, isCommander, wantedBy, inActiveTrip, toggleTrip, setStar, DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, findDeck, freeCopies, holders, key, wishlistCount } from '../model'
+import { inCollection, inOtherDecks, isBasic, isCommander, wantedBy, inActiveTrip, toggleTrip, setStar, DECK_SIZE, Deck, DeckCard, addToPool, copyLimit, deckCount, findCard, findDeck, freeCopies, holders, key, wishlistCount } from '../model'
 import { printKey } from '../scryfall'
 import { OFF_COLOR } from '../legal'
 import { CardSearch } from './CardSearch'
@@ -81,6 +81,7 @@ export function DeckView({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         <button role="tab" aria-selected={tab === 'wish'} onClick={() => setTab('wish')}>Wishlist {wishlistCount(deck)}</button>
       </div>
       {note && <p className="muted" role="status">{note}</p>}
+      {tab === 'wish' && <InCollection ctx={ctx} deck={deck} />}
       {tab === 'wish' && <InOtherDecks ctx={ctx} deck={deck} />}
       <div className="filter">
         <SearchInput type="search" aria-label="Filter the cards below" placeholder="⌕ Filter the cards below by name or type"
@@ -184,6 +185,22 @@ function InOtherDecks({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
         </div>
       ))}
       {decks.reduce((n, r) => n + r.cards.length, 0) > cards.length && <p className="muted">A card in two decks is counted under each.</p>}
+    </details>
+  )
+}
+
+/** Wishlist cards already in the collection, not in any deck. */
+function InCollection({ ctx, deck }: { ctx: Ctx; deck: Deck }) {
+  const rows = inCollection(ctx.state, deck)
+  if (!rows.length) return null
+  return (
+    <details className="elsewhere">
+      <summary>{rows.length} {rows.length === 1 ? 'card' : 'cards'} in your collection</summary>
+      {rows.map(r => (
+        <div className="line" key={r.name}>
+          <span>{r.name}<i>{r.free} spare {r.free === 1 ? 'copy' : 'copies'}{r.wanted > 1 ? ` · wanted ${r.wanted}` : ''}</i></span>
+        </div>
+      ))}
     </details>
   )
 }

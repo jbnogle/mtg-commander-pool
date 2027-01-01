@@ -92,6 +92,14 @@ export function status(s: State, deck: Deck, c: DeckCard): Status {
   return holders(s, c.name, deck.id).length ? 'elsewhere' : 'need'
 }
 
+/** Wishlist cards you already own a spare copy of, ready to put in the deck. Basics are left out. */
+export function inCollection(s: State, deck: Deck) {
+  return deck.cards
+    .filter(c => c.qty > c.inDeck && !isBasic(c.name) && freeCopies(s, c.name) > 0)
+    .map(c => ({ name: c.name, wanted: c.qty - c.inDeck, free: Math.min(freeCopies(s, c.name), 99) }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
 /**
  * Wishlist cards that are only available by taking them out of another deck, and which decks hold them.
  * `cards` counts each card once; a card held by two decks shows under both.
