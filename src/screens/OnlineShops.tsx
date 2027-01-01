@@ -73,11 +73,16 @@ export function OnlineShops({ ctx, names, tokens = [] }: { ctx: Ctx; names: stri
                 <h3><a href={`https://${r.shop.domain}`} target="_blank" rel="noreferrer">{r.shop.name}</a>
                   {!r.failed && <small> {sum.cards} of {unique.length} in stock · {money(sum.total)}{sum.sale > 0 && ` · ${sum.sale} on sale`}</small>}</h3>
                 {r.failed && <p className="warn">Couldn't search this shop: it {r.failed}. Some shops don't allow other sites to search them.</p>}
-                {!r.failed && !r.hits.length && <p className="muted">None of these cards found.</p>}
-                {r.hits.map(h => {
+                {!r.failed && unique.map(label => {
+                  const h = r.hits.find(x => x.name === label)
+                  if (!h) return (
+                    <div className="line missing" key={label}>
+                      <span>{label}<i>Not found at this shop</i></span>
+                    </div>
+                  )
                   const best = h.listings.find(l => l.available) ?? h.listings[0]
                   return (
-                    <div className="line" key={h.name}>
+                    <div className={`line${best.available ? '' : ' missing'}`} key={h.name}>
                       <span>
                         <a href={best.url} target="_blank" rel="noreferrer">{h.name}</a>
                         <i>{best.title}{best.variant ? ` · ${best.variant}` : ''}</i>

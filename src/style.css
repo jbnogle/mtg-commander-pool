@@ -55,6 +55,8 @@ em.deck { color: var(--accent); }
 em.have { color: var(--info); }
 em.elsewhere { color: var(--warn); }
 em.need { color: var(--bad); }
+.line.missing { border-left: 4px solid var(--bad); padding-left: 8px; }
+.line.missing > span, .line.missing a { color: var(--bad); }
 .line small, .line i { color: var(--ink); opacity: .8; }
 .line em { background: var(--panel); border-radius: 6px; padding: 2px 6px; }
 .tally { margin: 0 0 4px; font-size: .8rem; }
