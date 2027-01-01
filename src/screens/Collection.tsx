@@ -6,6 +6,7 @@ import { parseExport } from '../importer'
 import { Owned, State, addOwned, copyLimit, findCard, freeCopies, isBasic, key, release } from '../model'
 import { printKey } from '../scryfall'
 import { CardSearch } from './CardSearch'
+import { COLOR_MODES, ColorMode, colorMatches } from '../colorMatch'
 import { colorStyle } from './colors'
 import { money } from './DeckView'
 import { ManaCost } from './ManaCost'
@@ -29,6 +30,7 @@ export function Collection({ ctx }: { ctx: Ctx }) {
   const { state, cache, need, update } = ctx
   const [query, setQuery] = useState('')
   const [freeOnly, setFreeOnly] = useState(false)
+  const [mode, setMode] = useState<ColorMode>('any')
   const [open, setOpen] = useState('')
   const [picked, setPicked] = useState<string[]>([])
 
@@ -41,9 +43,8 @@ export function Collection({ ctx }: { ctx: Ctx }) {
   useEffect(() => { void need(all) }, [refs, need]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const wanted = query.trim().toLowerCase()
-  // A card shows if it has any of the picked colors. Unloaded cards have no known color yet.
-  const hasColor = (colors?: string[]) =>
-    !!colors && (colors.length ? colors.some(x => picked.includes(x)) : picked.includes('C'))
+  // Unloaded cards have no known color yet, so they stay out while a color filter is on.
+  const hasColor = (colors?: string[]) => !!colors && colorMatches(colors, picked, mode)
   const toggle = (color: string) =>
     setPicked(picked.includes(color) ? picked.filter(x => x !== color) : [...picked, color])
   const shown = all.filter(c =>
@@ -77,6 +78,14 @@ export function Collection({ ctx }: { ctx: Ctx }) {
         ))}
         {picked.length > 0 && <button onClick={() => setPicked([])}>Clear</button>}
       </div>
+      {picked.length > 0 && (
+        <div className="chips" role="group" aria-label="How to match the colors">
+          {COLOR_MODES.map(([m, label, hint]) => (
+            <button key={m} className={mode === m ? 'on' : ''} title={hint} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>
+          ))}
+        </div>
+      )}
+      {picked.length > 0 && <p className="muted">{COLOR_MODES.find(([m]) => m === mode)![2]}.</p>}
       {picked.length > 0 && <p className="muted">Showing {shown.length} of {all.length} different cards.</p>}
       <div className="filter">
         <SearchInput type="search" aria-label="Filter your collection" placeholder="⌕ Filter by name or type"
